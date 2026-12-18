@@ -2,18 +2,17 @@
 
 @layer base {
   :root {
-    --bg-ivory: #faf8f4;
-    --bg-parchment: #f3efe6;
-    --emerald-deep: #0b3b2b;
-    --emerald-dark: #072a1e;
-    --gold-metallic: #b68d40;
-    --gold-soft: #c9a24d;
+    --glass-bg: rgba(255, 255, 255, 0.08);
+    --glass-bg-hover: rgba(255, 255, 255, 0.12);
+    --glass-border: rgba(255, 255, 255, 0.16);
+    --glass-border-subtle: rgba(255, 255, 255, 0.08);
+    --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
   }
 
   html {
-    background-color: #07271c;
-    color: #15241e;
-    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #0b1329;
+    color: #f5f5f7;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "SF Pro", "DM Sans", system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -21,17 +20,51 @@
   body {
     margin: 0;
     min-height: 100dvh;
-    background-color: #07271c;
+    background: radial-gradient(circle at 50% 0%, #172852 0%, #0b1329 60%, #050814 100%);
+    background-attachment: fixed;
     overflow-x: hidden;
   }
 }
 
+/* Apple iOS Liquid Glass Utility Classes */
+.ios-glass {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.04) 100%);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.45), inset 0 1px 0 0 rgba(255, 255, 255, 0.2);
+}
+
+.ios-glass-card {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.03) 100%);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.35), inset 0 1px 0 0 rgba(255, 255, 255, 0.15);
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ios-glass-card:hover {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.06) 100%);
+  border-color: rgba(255, 255, 255, 0.22);
+  transform: translateY(-2px);
+  box-shadow: 0 14px 42px 0 rgba(0, 0, 0, 0.45), inset 0 1px 0 0 rgba(255, 255, 255, 0.25);
+}
+
+.ios-glass-active {
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.28) 0%, rgba(37, 99, 235, 0.12) 100%);
+  backdrop-filter: blur(24px) saturate(190%);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  border: 1px solid rgba(96, 165, 250, 0.45);
+  box-shadow: 0 12px 40px 0 rgba(37, 99, 235, 0.3), inset 0 1px 0 0 rgba(147, 197, 253, 0.4);
+}
+
 .font-masjid {
-  font-family: 'Cinzel', 'Cormorant Garamond', Georgia, serif;
+  font-family: 'SF Pro Display', 'Cinzel', 'Cormorant Garamond', Georgia, serif;
 }
 
 .font-display {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: 'SF Pro Display', 'Cormorant Garamond', Georgia, serif;
 }
 
 .font-calligraphy {
@@ -46,35 +79,17 @@
 
 .font-urdu {
   font-family: 'Noto Nastaliq Urdu', 'Noto Naskh Arabic', serif;
-  line-height: 1.95;
+  line-height: 2.1;
   font-feature-settings: 'kern' 1, 'liga' 1, 'calt' 1;
 }
 
 .font-mono-tabular {
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-family: 'SF Pro Rounded', 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   font-variant-numeric: tabular-nums;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
-}
-
-/* Subtle architectural Islamic geometric lattice background */
-.islamic-lattice-bg {
-  background-color: #faf8f4;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%230B3B2B' stroke-opacity='0.045' stroke-width='1'%3E%3Cpolygon points='48,8 60,36 88,48 60,60 48,88 36,60 8,48 36,36'/%3E%3Crect x='24' y='24' width='48' height='48' transform='rotate(45 48 48)'/%3E%3Ccircle cx='48' cy='48' r='10'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 96px 96px;
-}
-
-.islamic-arch-pattern {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23C9A24D' stroke-opacity='0.12' stroke-width='0.9'%3E%3Cpolygon points='32,4 40,24 60,32 40,40 32,60 24,40 4,32 24,24'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 64px 64px;
-}
-
-.islamic-emerald-bg {
-  background-color: #07271c;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='88' viewBox='0 0 88 88'%3E%3Cg fill='none' stroke='%23C9A24D' stroke-opacity='0.065' stroke-width='1'%3E%3Cpolygon points='44,6 54,34 82,44 54,54 44,82 34,54 6,44 34,34'/%3E%3Crect x='22' y='22' width='44' height='44' transform='rotate(45 44 44)'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 88px 88px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -85,12 +100,4 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-}
-
-.reduce-motion *,
-.reduce-motion *::before,
-.reduce-motion *::after {
-  animation-duration: 0.01ms !important;
-  animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
 }

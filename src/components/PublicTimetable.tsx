@@ -227,25 +227,29 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
 
   return (
     <div
-      className={`min-h-dvh islamic-emerald-bg text-[#F7F5EE] flex flex-col ${
+      className={`min-h-dvh text-[#f5f5f7] flex flex-col ${
         reduceMotion ? 'reduce-motion' : ''
       }`}
+      style={{
+        background: 'radial-gradient(circle at 50% 0%, #172852 0%, #0b1329 60%, #050814 100%)',
+        backgroundAttachment: 'fixed',
+      }}
       dir={isUrdu ? 'rtl' : 'ltr'}
     >
-      {/* Centered-Brand 3-Column Header (Always keeps MASJID-E-BILAL horizontally centered) */}
-      <header className="sticky top-0 z-30 bg-[#07271C]/95 backdrop-blur-md border-b border-[#C9A24D]/25">
+      {/* Floating iOS Liquid Glass Navigation Header */}
+      <header className="sticky top-3 z-40 px-3 sm:px-6 max-w-6xl mx-auto w-full">
         <div
-          className="max-w-6xl mx-auto px-3 sm:px-6 h-[68px] sm:h-[76px] grid grid-cols-[1fr_auto_1fr] items-center gap-2"
+          className="ios-glass rounded-2xl h-[68px] sm:h-[74px] grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 shadow-2xl"
           dir="ltr"
         >
           {/* LEFT: Mobile Menu Trigger + Desktop Left Navigation */}
-          <div className="justify-self-start flex items-center gap-1 min-w-0">
+          <div className="justify-self-start flex items-center gap-1.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={mobileMenuOpen}
-              className="md:hidden min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-[#C9A24D]/25 bg-[#0A3828] text-[#E2C16B] hover:border-[#D4AF56] transition-colors cursor-pointer"
+              className="md:hidden min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/15 text-white border border-white/15 transition-all cursor-pointer"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -257,7 +261,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
               <button
                 type="button"
                 onClick={() => scrollToSection('section-timings')}
-                className={`min-h-[40px] px-2.5 rounded-lg text-xs lg:text-sm font-medium text-[#D7E6DF] hover:text-[#E2C16B] hover:bg-[#0A3828]/80 transition-colors cursor-pointer whitespace-nowrap ${
+                className={`min-h-[38px] px-3 rounded-xl text-xs lg:text-sm font-medium text-slate-200 hover:text-white hover:bg-white/10 transition-all cursor-pointer whitespace-nowrap ${
                   isUrdu ? 'font-urdu leading-none' : ''
                 }`}
               >
@@ -266,7 +270,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
               <button
                 type="button"
                 onClick={() => scrollToSection('section-jumuah')}
-                className={`min-h-[40px] px-2.5 rounded-lg text-xs lg:text-sm font-medium text-[#D7E6DF] hover:text-[#E2C16B] hover:bg-[#0A3828]/80 transition-colors cursor-pointer whitespace-nowrap ${
+                className={`min-h-[38px] px-3 rounded-xl text-xs lg:text-sm font-medium text-slate-200 hover:text-white hover:bg-white/10 transition-all cursor-pointer whitespace-nowrap ${
                   isUrdu ? 'font-urdu leading-none' : ''
                 }`}
               >
@@ -275,7 +279,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
               <button
                 type="button"
                 onClick={() => setShowScheduleModal(true)}
-                className={`min-h-[40px] px-2.5 rounded-lg text-xs lg:text-sm font-medium text-[#D7E6DF] hover:text-[#E2C16B] hover:bg-[#0A3828]/80 transition-colors cursor-pointer whitespace-nowrap ${
+                className={`min-h-[38px] px-3 rounded-xl text-xs lg:text-sm font-medium text-slate-200 hover:text-white hover:bg-white/10 transition-all cursor-pointer whitespace-nowrap ${
                   isUrdu ? 'font-urdu leading-none' : ''
                 }`}
               >
@@ -286,11 +290,11 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
 
           {/* CENTER: Pure Centered MASJID-E-BILAL & Calligraphy Emblem Stack */}
           <div className="justify-self-center text-center min-w-0 px-1">
-            <h1 className="font-masjid text-[15px] min-[390px]:text-base sm:text-xl md:text-2xl font-bold tracking-[0.11em] sm:tracking-[0.14em] text-[#F7F5EE] whitespace-nowrap leading-none">
+            <h1 className="font-masjid text-[15px] min-[390px]:text-base sm:text-xl md:text-2xl font-bold tracking-[0.14em] text-white whitespace-nowrap leading-none drop-shadow-[0_2px_8px_rgba(255,255,255,0.25)]">
               MASJID-E-BILAL
             </h1>
             <div
-              className="font-calligraphy text-sm sm:text-lg text-[#D4AF56] leading-tight mt-0.5 whitespace-nowrap"
+              className="font-calligraphy text-sm sm:text-lg text-blue-300 leading-tight mt-0.5 whitespace-nowrap"
               dir="rtl"
             >
               مسجدِ بلال
@@ -298,11 +302,11 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
           </div>
 
           {/* RIGHT: Desktop Right Nav + Language Switch + Admin & Utility Controls */}
-          <div className="justify-self-end flex items-center gap-1 sm:gap-1.5 min-w-0">
+          <div className="justify-self-end flex items-center gap-1.5 sm:gap-2 min-w-0">
             <button
               type="button"
               onClick={() => scrollToSection('section-notices')}
-              className={`hidden md:inline-flex items-center min-h-[40px] px-2.5 rounded-lg text-xs lg:text-sm font-medium text-[#D7E6DF] hover:text-[#E2C16B] hover:bg-[#0A3828]/80 transition-colors cursor-pointer whitespace-nowrap ${
+              className={`hidden md:inline-flex items-center min-h-[38px] px-3 rounded-xl text-xs lg:text-sm font-medium text-slate-200 hover:text-white hover:bg-white/10 transition-all cursor-pointer whitespace-nowrap ${
                 isUrdu ? 'font-urdu leading-none' : ''
               }`}
             >
@@ -315,13 +319,13 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
               onClick={onToggleReduceMotion}
               title={reduceMotion ? t.standardMotion : t.reduceMotion}
               aria-label={reduceMotion ? t.standardMotion : t.reduceMotion}
-              className={`hidden lg:flex min-h-[40px] px-2.5 items-center gap-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
+              className={`hidden lg:flex min-h-[38px] px-2.5 items-center gap-1.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
                 reduceMotion
-                  ? 'border-[#D4AF56] bg-[#0E4734] text-[#E2C16B]'
-                  : 'border-[#C9A24D]/25 bg-[#0A3828] text-[#B7CFC5] hover:text-[#F7F5EE]'
+                  ? 'border-blue-400 bg-blue-500/20 text-blue-200 shadow-inner'
+                  : 'border-white/15 bg-white/5 text-slate-300 hover:text-white hover:bg-white/10'
               }`}
             >
-              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+              <Sparkles className="w-3.5 h-3.5 shrink-0 text-blue-400" />
               <span className={`whitespace-nowrap ${isUrdu ? 'font-urdu leading-none' : ''}`}>
                 {reduceMotion ? t.reduceMotion : t.standardMotion}
               </span>
@@ -329,17 +333,17 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
 
             {/* Language Switch: English | اردو */}
             <div
-              className="flex items-center p-0.5 sm:p-1 rounded-xl bg-[#0A3828] border border-[#C9A24D]/25"
+              className="flex items-center p-0.5 rounded-xl bg-black/30 border border-white/15 shadow-inner"
               role="group"
               aria-label="Language switch"
             >
               <button
                 type="button"
                 onClick={() => onLanguageChange('en')}
-                className={`min-h-[34px] px-2 sm:px-2.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                className={`min-h-[32px] px-2.5 sm:px-3 rounded-lg text-[11px] sm:text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
                   language === 'en'
-                    ? 'bg-[#D4AF56] text-[#07271C]'
-                    : 'text-[#B7CFC5] hover:text-[#F7F5EE]'
+                    ? 'bg-blue-600 text-white shadow-md'
+                    : 'text-slate-300 hover:text-white'
                 }`}
               >
                 <span className="sm:hidden">EN</span>
@@ -348,10 +352,10 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
               <button
                 type="button"
                 onClick={() => onLanguageChange('ur')}
-                className={`min-h-[34px] px-2 sm:px-2.5 rounded-lg text-[11px] sm:text-xs font-arabic font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                className={`min-h-[32px] px-2.5 sm:px-3 rounded-lg text-[11px] sm:text-xs font-arabic font-semibold transition-all whitespace-nowrap cursor-pointer ${
                   language === 'ur'
-                    ? 'bg-[#D4AF56] text-[#07271C]'
-                    : 'text-[#B7CFC5] hover:text-[#F7F5EE]'
+                    ? 'bg-blue-600 text-white shadow-md'
+                    : 'text-slate-300 hover:text-white'
                 }`}
               >
                 اردو
@@ -364,39 +368,29 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                 type="button"
                 onClick={install}
                 aria-label="Install Masjid-e-Bilal app"
-                className="hidden sm:flex min-h-[40px] px-2.5 items-center gap-1.5 rounded-xl bg-[#D4AF56] text-[#07271C] text-xs font-semibold hover:bg-[#E2C16B] transition-colors cursor-pointer whitespace-nowrap"
+                className="hidden sm:flex min-h-[38px] px-3 items-center gap-1.5 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-500 transition-all shadow-md cursor-pointer whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span className="hidden lg:inline">Install</span>
               </button>
             )}
-            {!isInstalled && !isInstallable && isIOS && (
-              <button
-                type="button"
-                onClick={() => setShowIOSGuide(true)}
-                aria-label="Install app on iOS"
-                className="hidden sm:flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border border-[#C9A24D]/25 bg-[#0A3828] text-[#E2C16B] cursor-pointer"
-              >
-                <Download className="w-4 h-4" />
-              </button>
-            )}
 
-            {/* Admin Panel Access Icon (Visible sm+; available inside Mobile Menu on <sm so header stays uncrowded) */}
+            {/* Admin Panel Access Icon */}
             <button
               type="button"
               onClick={onOpenAdmin}
               aria-label={t.adminAccess}
               title={t.adminAccess}
-              className="hidden sm:flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border border-[#C9A24D]/25 bg-[#0A3828] text-[#E2C16B]/85 hover:text-[#F7F5EE] hover:border-[#D4AF56]/60 transition-colors cursor-pointer"
+              className="hidden sm:flex min-h-[38px] min-w-[38px] items-center justify-center rounded-xl border border-white/15 bg-white/10 text-slate-200 hover:text-white hover:bg-white/20 transition-all cursor-pointer"
             >
               <Settings className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* Mobile Responsive Navigation Drawer (keeps mosque branding centered on mobile) */}
+        {/* Mobile Responsive Navigation Drawer (iOS Liquid Glass Sheet) */}
         {mobileMenuOpen && (
-          <div className="md:hidden border-t border-[#C9A24D]/20 bg-[#062218]/98 px-4 py-3 space-y-1.5">
+          <div className="md:hidden mt-2 ios-glass rounded-2xl px-4 py-4 space-y-2 shadow-2xl animate-in fade-in slide-in-from-top-2 duration-200">
               <button
                 type="button"
                 onClick={() => scrollToSection('section-timings')}

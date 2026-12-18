@@ -54,25 +54,25 @@ export const KarachiClockDisplay: React.FC<KarachiClockDisplayProps> = React.mem
 
     return (
       <div
-        className={`${isUrdu ? 'sm:text-left' : 'sm:text-right'} shrink-0 space-y-0.5`}
+        className={`${isUrdu ? 'sm:text-left' : 'sm:text-right'} shrink-0 space-y-1`}
         dir="ltr"
       >
-        <div className="font-mono-tabular text-3xl sm:text-4xl font-semibold tracking-wide text-[#E2C16B] leading-none">
+        <div className="font-mono-tabular text-3xl sm:text-4xl font-semibold tracking-tight text-white drop-shadow-[0_2px_10px_rgba(59,130,246,0.3)] leading-none">
           {clock.formattedTime12}
         </div>
         {countdown.nextPrayer && (
-          <div className="text-xs sm:text-sm text-[#D7E6DF] flex items-center sm:justify-end gap-1.5 flex-wrap">
-            <span className={isUrdu ? 'font-urdu' : ''}>
+          <div className="text-xs sm:text-sm text-slate-300 flex items-center sm:justify-end gap-1.5 flex-wrap">
+            <span className={isUrdu ? 'font-urdu text-slate-300' : 'text-slate-300'}>
               {countdown.isTomorrow ? tomorrowFajrLabel : nextPrayerLabel}:
             </span>
             <span
-              className={`font-semibold text-white ${
-                isUrdu ? 'font-urdu' : 'font-display text-base'
+              className={`font-medium text-white ${
+                isUrdu ? 'font-urdu' : 'text-sm'
               }`}
             >
               {isUrdu ? countdown.nextPrayer.nameUr : countdown.nextPrayer.nameEn}
             </span>
-            <span className="font-mono-tabular text-[#E2C16B]">
+            <span className="font-mono-tabular text-blue-400 font-medium">
               · {String(countdown.hours).padStart(2, '0')}:
               {String(countdown.minutes).padStart(2, '0')}:
               {String(countdown.seconds).padStart(2, '0')}
