@@ -650,14 +650,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
             <h1 className="font-display text-2xl font-bold text-[#1746B5]">
               Administrator Sign In
             </h1>
-            <p className="text-sm text-[#15241E]/65">
+            <p className="text-sm text-[#0B1F45]/65">
               MASJID-E-BILAL · Timetable & Announcement Management
             </p>
           </div>
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div className="space-y-1.5">
-              <label htmlFor="admin-username" className="block text-xs font-semibold text-[#15241E]">
+              <label htmlFor="admin-username" className="block text-xs font-semibold text-[#0B1F45]">
                 Username
               </label>
               <input
@@ -667,12 +667,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                 required
                 value={loginUsername}
                 onChange={(e) => setLoginUsername(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3.5 text-sm text-[#15241E] focus:outline-none focus:ring-2 focus:ring-[#1746B5]"
+                className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3.5 text-sm text-[#0B1F45] focus:outline-none focus:ring-2 focus:ring-[#1746B5]"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="admin-password" className="block text-xs font-semibold text-[#15241E]">
+              <label htmlFor="admin-password" className="block text-xs font-semibold text-[#0B1F45]">
                 Password
               </label>
               <div className="relative">
@@ -683,7 +683,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                   required
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] pl-3.5 pr-12 text-sm text-[#15241E] focus:outline-none focus:ring-2 focus:ring-[#1746B5]"
+                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] pl-3.5 pr-12 text-sm text-[#0B1F45] focus:outline-none focus:ring-2 focus:ring-[#1746B5]"
                 />
                 <button
                   type="button"
@@ -732,7 +732,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
             {showDiagnostics && (
               <div className="mt-2.5 rounded-xl border border-[#1746B5]/15 bg-[#F8FBFF] p-3 space-y-2.5 text-[11px]">
                 <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#1746B5]/10">
-                  <div className="text-[#15241E]/80 truncate">
+                  <div className="text-[#0B1F45]/80 truncate">
                     <span className="font-semibold">Endpoint:</span>{' '}
                     <span className="font-mono">{resolveAuthApiUrl('/api/admin/login')}</span>
                   </div>
@@ -748,14 +748,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                     <button
                       type="button"
                       onClick={() => setLoginDiagnostics([])}
-                      className="px-2 py-1 rounded-md border border-[#1746B5]/20 bg-white text-[#15241E]/75 hover:bg-[#DBEAFE] cursor-pointer"
+                      className="px-2 py-1 rounded-md border border-[#1746B5]/20 bg-white text-[#0B1F45]/75 hover:bg-[#DBEAFE] cursor-pointer"
                     >
                       Clear
                     </button>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-1.5 text-[10px] text-[#15241E]/75">
+                <div className="grid grid-cols-2 gap-1.5 text-[10px] text-[#0B1F45]/75">
                   <div>
                     <span className="font-semibold">URL Source:</span> {getAuthUrlInfo().source}
                   </div>
@@ -766,7 +766,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
 
                 <div className="max-h-48 overflow-y-auto space-y-1.5 font-mono text-[10px]">
                   {loginDiagnostics.length === 0 ? (
-                    <div className="text-[#15241E]/55 py-2 text-center">
+                    <div className="text-[#0B1F45]/55 py-2 text-center">
                       No login requests recorded yet.
                     </div>
                   ) : (
@@ -789,13 +789,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                           >
                             {entry.stage}
                           </span>
-                          <span className="text-[#15241E]/50">
+                          <span className="text-[#0B1F45]/50">
                             {new Date(entry.timestamp).toLocaleTimeString()}
                           </span>
                         </div>
-                        <div className="text-[#15241E] break-words">{entry.message}</div>
+                        <div className="text-[#0B1F45] break-words">{entry.message}</div>
                         {entry.meta && (
-                          <div className="text-[#15241E]/65 break-all">
+                          <div className="text-[#0B1F45]/65 break-all">
                             {Object.entries(entry.meta)
                               .filter(([, v]) => v !== undefined)
                               .map(([k, v]) => `${k}=${String(v)}`)
@@ -896,7 +896,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
         )}
 
         {loadingOverview && !overview && (
-          <div className="p-10 text-center text-sm text-[#15241E]/65">Loading dashboard...</div>
+          <div className="p-10 text-center text-sm text-[#0B1F45]/65">Loading dashboard...</div>
         )}
 
         {overview && activeTab === 'overview' && (
@@ -904,7 +904,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
             {/* Quick Status Summary */}
             <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="rounded-2xl bg-white border border-[#1746B5]/10 p-4 space-y-1">
-                <div className="text-xs font-medium text-[#15241E]/60">Today in Karachi</div>
+                <div className="text-xs font-medium text-[#0B1F45]/60">Today in Karachi</div>
                 <div className="text-base font-semibold text-[#1746B5]">
                   {overview.timetable.date.formattedGregorianEn}
                 </div>
@@ -915,7 +915,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
               </div>
 
               <div className="rounded-2xl bg-white border border-[#1746B5]/10 p-4 space-y-1">
-                <div className="text-xs font-medium text-[#15241E]/60">Maghrib Automation</div>
+                <div className="text-xs font-medium text-[#0B1F45]/60">Maghrib Automation</div>
                 <div className="text-base font-semibold text-[#1746B5]">
                   {overview.timetable.maghribMeta.status === 'live'
                     ? 'AlAdhan Live Sync'
@@ -925,20 +925,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                         ? 'Manual Override Active'
                         : 'Awaiting Sync'}
                 </div>
-                <div className="text-xs text-[#15241E]/65 font-mono-tabular">
+                <div className="text-xs text-[#0B1F45]/65 font-mono-tabular">
                   Sunset: {overview.timetable.maghribMeta.sunsetTime12 || '—'} · Offset:{' '}
                   {overview.settings.maghrib_offset_minutes} min
                 </div>
               </div>
 
               <div className="rounded-2xl bg-white border border-[#1746B5]/10 p-4 space-y-1">
-                <div className="text-xs font-medium text-[#15241E]/60">
+                <div className="text-xs font-medium text-[#0B1F45]/60">
                   Announcements & Subscribers
                 </div>
                 <div className="text-base font-semibold text-[#1746B5]">
                   {overview.announcements.filter((a) => a.is_published === 1).length} Published
                 </div>
-                <div className="text-xs text-[#15241E]/65">
+                <div className="text-xs text-[#0B1F45]/65">
                   {overview.activeSubscribers} active browser alert subscribers
                 </div>
               </div>
@@ -951,7 +951,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                   <h2 className="font-display text-xl font-bold text-[#1746B5]">
                     Active Prayer Timings & Quick Overrides
                   </h2>
-                  <p className="text-xs text-[#15241E]/65">
+                  <p className="text-xs text-[#0B1F45]/65">
                     Zuhr defaults to 1:30 PM year-round. Overrides take immediate effect until reset.
                   </p>
                 </div>
@@ -973,7 +973,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                   >
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-[#15241E]">{prayer.nameEn}</span>
+                        <span className="font-semibold text-[#0B1F45]">{prayer.nameEn}</span>
                         <span className="font-arabic text-[#1746B5]">{prayer.nameUr}</span>
                         {prayer.isOverridden && (
                           <span className="text-xs font-semibold text-[#2563EB]">
@@ -981,7 +981,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                           </span>
                         )}
                       </div>
-                      <div className="text-xs text-[#15241E]/60">
+                      <div className="text-xs text-[#0B1F45]/60">
                         Active: {prayer.time12} ({prayer.sourceLabelEn})
                       </div>
                     </div>
@@ -1031,7 +1031,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                   <h2 className="font-display text-xl font-bold text-[#1746B5]">
                     Add Annual Change Date
                   </h2>
-                  <p className="text-xs text-[#15241E]/65">
+                  <p className="text-xs text-[#0B1F45]/65">
                     Leave a prayer blank if it remains unchanged on that date.
                   </p>
                 </div>
@@ -1274,7 +1274,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                 <h2 className="font-display text-xl font-bold text-[#1746B5]">
                   Automatic Karachi Maghrib Settings
                 </h2>
-                <p className="text-xs text-[#15241E]/65">
+                <p className="text-xs text-[#0B1F45]/65">
                   Daily astronomical sunset via AlAdhan Method 1 (University of Islamic Sciences,
                   Karachi) + configurable mosque congregation offset.
                 </p>
@@ -1291,19 +1291,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 rounded-xl bg-[#F8FBFF] border border-[#1746B5]/10 p-4">
               <div>
-                <div className="text-xs text-[#15241E]/60">Today's Karachi Sunset</div>
+                <div className="text-xs text-[#0B1F45]/60">Today's Karachi Sunset</div>
                 <div className="font-mono-tabular text-lg font-bold text-[#1746B5]">
                   {overview.timetable.maghribMeta.sunsetTime12 || 'Unavailable'}
                 </div>
               </div>
               <div>
-                <div className="text-xs text-[#15241E]/60">Mosque Offset</div>
+                <div className="text-xs text-[#0B1F45]/60">Mosque Offset</div>
                 <div className="font-mono-tabular text-lg font-bold text-[#1746B5]">
                   {maghribOffset >= 0 ? `+${maghribOffset}` : maghribOffset} min
                 </div>
               </div>
               <div>
-                <div className="text-xs text-[#15241E]/60">Displayed Maghrib Jamaat</div>
+                <div className="text-xs text-[#0B1F45]/60">Displayed Maghrib Jamaat</div>
                 <div className="font-mono-tabular text-lg font-bold text-[#2563EB]">
                   {overview.timetable.maghribMeta.jamaatTime12 || '—'}
                 </div>
@@ -1319,10 +1319,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                   className="w-5 h-5 accent-[#1746B5]"
                 />
                 <div>
-                  <div className="text-sm font-semibold text-[#15241E]">
+                  <div className="text-sm font-semibold text-[#0B1F45]">
                     Automatic Daily Sunset Calculation
                   </div>
-                  <div className="text-xs text-[#15241E]/60">
+                  <div className="text-xs text-[#0B1F45]/60">
                     Uncheck only to hold a fixed manual Maghrib time
                   </div>
                 </div>
@@ -1405,7 +1405,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                   <h2 className="font-display text-xl font-bold text-[#1746B5]">
                     Prayer Ending & Qaza Settings
                   </h2>
-                  <p className="text-xs text-[#15241E]/70 leading-relaxed">
+                  <p className="text-xs text-[#0B1F45]/70 leading-relaxed">
                     Uses daily Karachi astronomical boundaries (AlAdhan Method 1 · University of
                     Islamic Sciences, Karachi) to calculate when each prayer&apos;s valid window ends
                     and Qaza begins. PDF Jamaat timings (Fajr, Asr, Isha) and fixed 1:30 PM Zuhr
@@ -1427,7 +1427,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
               {/* Source & Fetch Metadata */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl bg-[#F8FBFF] border border-[#1746B5]/10 p-4 text-xs">
                 <div>
-                  <div className="text-[#15241E]/60">Astronomical Source</div>
+                  <div className="text-[#0B1F45]/60">Astronomical Source</div>
                   <div className="font-semibold text-[#1746B5] mt-0.5">
                     {overview.timetable.qazaConfig.astronomicalSource === 'aladhan'
                       ? 'AlAdhan Karachi (Method 1)'
@@ -1437,13 +1437,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                   </div>
                 </div>
                 <div>
-                  <div className="text-[#15241E]/60">Last API Sync</div>
+                  <div className="text-[#0B1F45]/60">Last API Sync</div>
                   <div className="font-mono-tabular font-semibold text-[#1746B5] mt-0.5">
                     {overview.timetable.qazaConfig.astronomicalFetchedAt || '—'}
                   </div>
                 </div>
                 <div>
-                  <div className="text-[#15241E]/60">Qaza Config Updated</div>
+                  <div className="text-[#0B1F45]/60">Qaza Config Updated</div>
                   <div className="font-mono-tabular font-semibold text-[#1746B5] mt-0.5">
                     {overview.qazaSettings?.updated_at || overview.timetable.qazaConfig.updatedAt || '—'}
                   </div>
@@ -1460,10 +1460,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                     className="w-5 h-5 accent-[#1746B5]"
                   />
                   <div>
-                    <div className="text-sm font-semibold text-[#15241E]">
+                    <div className="text-sm font-semibold text-[#0B1F45]">
                       Display Prayer Ending & Qaza times on Public Homepage
                     </div>
-                    <div className="text-xs text-[#15241E]/60">
+                    <div className="text-xs text-[#0B1F45]/60">
                       Shows JAMAAT TIME, PRAYER ENDS, QAZA STARTS, and expandable accuracy details
                     </div>
                   </div>
@@ -1546,7 +1546,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                   </div>
                 </div>
 
-                <div className="rounded-xl bg-[#DBEAFE]/70 border border-[#1746B5]/10 px-4 py-3 text-xs text-[#15241E]/80 space-y-1">
+                <div className="rounded-xl bg-[#DBEAFE]/70 border border-[#1746B5]/10 px-4 py-3 text-xs text-[#0B1F45]/80 space-y-1">
                   <div>
                     <strong className="text-[#1746B5]">Fixed Astronomical Rules:</strong> Fajr ends
                     at Local Sunrise (Shuruq); Asr ends at Local Sunset; Maghrib ends at Isha Start
@@ -1621,7 +1621,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                     key={item.label}
                     className="rounded-xl bg-[#F8FBFF] border border-[#1746B5]/10 px-3 py-2"
                   >
-                    <div className="text-[11px] text-[#15241E]/60">{item.label}</div>
+                    <div className="text-[11px] text-[#0B1F45]/60">{item.label}</div>
                     <div className="font-mono-tabular text-sm font-semibold text-[#1746B5] mt-0.5">
                       {item.val || '—'}
                     </div>
@@ -1637,7 +1637,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                   <h3 className="font-semibold text-[#1746B5]">
                     Daily Calculated Endings & Optional Manual Overrides
                   </h3>
-                  <p className="text-xs text-[#15241E]/65">
+                  <p className="text-xs text-[#0B1F45]/65">
                     Leave override blank for automatic AlAdhan calculation. Manual overrides are
                     explicitly labeled on the public timetable and never treated as automated rules.
                   </p>
@@ -1660,7 +1660,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                   >
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-semibold text-[#15241E]">{prayer.nameEn}</span>
+                        <span className="font-semibold text-[#0B1F45]">{prayer.nameEn}</span>
                         <span className="font-arabic text-[#1746B5]">{prayer.nameUr}</span>
                         {prayer.isEndOverridden && (
                           <span className="text-xs font-semibold text-[#2563EB]">
@@ -1668,12 +1668,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                           </span>
                         )}
                       </div>
-                      <div className="text-xs text-[#15241E]/70 flex flex-wrap gap-x-3 gap-y-0.5 font-mono-tabular">
+                      <div className="text-xs text-[#0B1F45]/70 flex flex-wrap gap-x-3 gap-y-0.5 font-mono-tabular">
                         <span>Jamaat: {prayer.time12}</span>
                         <span>Ends: {prayer.endTime12 || '—'}</span>
                         <span>Qaza: {prayer.qazaStarts12 || '—'}</span>
                       </div>
-                      <div className="text-[11px] text-[#15241E]/55">
+                      <div className="text-[11px] text-[#0B1F45]/55">
                         {prayer.endRuleLabelEn} · {prayer.endSourceLabelEn}
                       </div>
                     </div>
@@ -1731,7 +1731,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                 <h2 className="font-display text-xl font-bold text-[#1746B5]">
                   Jumu'ah Prayer Settings
                 </h2>
-                <p className="text-xs text-[#15241E]/65">
+                <p className="text-xs text-[#0B1F45]/65">
                   Jumu'ah timing is managed independently from Zuhr (1:30 PM).
                 </p>
               </div>
@@ -1773,7 +1773,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                   onChange={(e) => setJumuahAllWeek(e.target.checked)}
                   className="w-5 h-5 accent-[#1746B5]"
                 />
-                <span className="text-sm text-[#15241E]">
+                <span className="text-sm text-[#0B1F45]">
                   Display Jumu'ah card on all days of the week (otherwise Fridays only)
                 </span>
               </label>
@@ -1817,7 +1817,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                 <h2 className="font-display text-xl font-bold text-[#1746B5]">
                   Eid Prayer Announcement
                 </h2>
-                <p className="text-xs text-[#15241E]/65">
+                <p className="text-xs text-[#0B1F45]/65">
                   Hidden from public homepage whenever disabled.
                 </p>
               </div>
@@ -1829,7 +1829,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                   onChange={(e) => setEidActive(e.target.checked)}
                   className="w-5 h-5 accent-[#1746B5]"
                 />
-                <span className="text-sm font-semibold text-[#15241E]">
+                <span className="text-sm font-semibold text-[#0B1F45]">
                   Publish Eid Prayer Section on Homepage
                 </span>
               </label>
@@ -1906,7 +1906,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
               <h2 className="font-display text-xl font-bold text-[#1746B5]">
                 Islamic Hijri Date & Moon-Sighting Correction
               </h2>
-              <p className="text-xs text-[#15241E]/65">
+              <p className="text-xs text-[#0B1F45]/65">
                 Current API Hijri Date:{' '}
                 {overview.hijriSettings.cached_hijri_day}{' '}
                 {overview.hijriSettings.cached_hijri_month_en}{' '}
@@ -1915,7 +1915,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
             </div>
 
             <div className="space-y-2">
-              <div className="text-xs font-semibold text-[#15241E]">
+              <div className="text-xs font-semibold text-[#0B1F45]">
                 Quick Day Adjustment (-1, 0, +1 Day)
               </div>
               <div className="flex items-center gap-2">
@@ -1927,7 +1927,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                     className={`min-h-[44px] px-5 rounded-xl text-sm font-semibold border cursor-pointer ${
                       hijriAdj === val
                         ? 'bg-[#1746B5] text-white border-[#1746B5]'
-                        : 'bg-[#F8FBFF] text-[#15241E] border-[#1746B5]/20'
+                        : 'bg-[#F8FBFF] text-[#0B1F45] border-[#1746B5]/20'
                     }`}
                   >
                     {val > 0 ? `+${val} Day` : val === 0 ? '0 (No Adjustment)' : `${val} Day`}
@@ -1944,7 +1944,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                   onChange={(e) => setHijriManualEnabled(e.target.checked)}
                   className="w-5 h-5 accent-[#1746B5]"
                 />
-                <span className="text-sm font-semibold text-[#15241E]">
+                <span className="text-sm font-semibold text-[#0B1F45]">
                   Override Hijri Date Manually (Local Ruet-e-Hilal / Moon Sighting)
                 </span>
               </label>
@@ -2160,7 +2160,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
               </div>
 
               {overview.announcements.length === 0 ? (
-                <div className="p-6 text-sm text-[#15241E]/60">No announcements created yet.</div>
+                <div className="p-6 text-sm text-[#0B1F45]/60">No announcements created yet.</div>
               ) : (
                 <div className="divide-y divide-[#1746B5]/8">
                   {overview.announcements.map((item) => (
@@ -2171,8 +2171,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                           {item.is_published === 1 ? 'Published' : 'Draft'}
                           {item.expiry_date ? ` · Expires ${item.expiry_date}` : ''}
                         </div>
-                        <div className="font-semibold text-[#15241E]">{item.title_en}</div>
-                        <div className="text-sm text-[#15241E]/75">{item.body_en}</div>
+                        <div className="font-semibold text-[#0B1F45]">{item.title_en}</div>
+                        <div className="text-sm text-[#0B1F45]/75">{item.body_en}</div>
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">

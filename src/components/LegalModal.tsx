@@ -71,7 +71,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({ type, onClose, language 
         </div>
 
         <div
-          className={`text-sm text-[#D7E6DF] leading-relaxed whitespace-pre-line max-h-[60dvh] overflow-y-auto pr-1 ${
+          className={`text-sm text-[#DBEAFE] leading-relaxed whitespace-pre-line max-h-[60dvh] overflow-y-auto pr-1 ${
             isUrdu ? 'font-urdu' : ''
           }`}
         >
@@ -81,7 +81,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({ type, onClose, language 
         <button
           type="button"
           onClick={onClose}
-          className="w-full min-h-[44px] rounded-xl bg-[#93C5FD] text-[#07271C] text-sm font-semibold cursor-pointer hover:bg-[#60A5FA] transition-colors"
+          className="w-full min-h-[44px] rounded-xl bg-[#93C5FD] text-[#071A3D] text-sm font-semibold cursor-pointer hover:bg-[#60A5FA] transition-colors"
         >
           {isUrdu ? 'بند کریں' : 'Close'}
         </button>

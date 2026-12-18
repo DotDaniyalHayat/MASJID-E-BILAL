@@ -93,7 +93,7 @@ export const AnnualScheduleModal: React.FC<AnnualScheduleModalProps> = ({
         </div>
 
         <div
-          className={`px-5 py-3 bg-[#DBEAFE] border-b border-[#1746B5]/10 text-xs sm:text-sm text-[#15241E]/80 ${
+          className={`px-5 py-3 bg-[#DBEAFE] border-b border-[#1746B5]/10 text-xs sm:text-sm text-[#0B1F45]/80 ${
             language === 'ur' ? 'font-urdu text-right' : ''
           }`}
           dir={language === 'ur' ? 'rtl' : 'ltr'}
@@ -103,7 +103,7 @@ export const AnnualScheduleModal: React.FC<AnnualScheduleModalProps> = ({
 
         <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-3">
           {loading && (
-            <div className="py-12 text-center text-sm text-[#15241E]/60">
+            <div className="py-12 text-center text-sm text-[#0B1F45]/60">
               Loading schedule...
             </div>
           )}
@@ -123,7 +123,7 @@ export const AnnualScheduleModal: React.FC<AnnualScheduleModalProps> = ({
               <tbody className="divide-y divide-[#1746B5]/8 text-sm">
                 {rows.map((row) => (
                   <tr key={row.id} className="hover:bg-[#DBEAFE]/60 transition-colors">
-                    <td className="py-2.5 px-2 font-medium text-[#15241E] tabular-nums">
+                    <td className="py-2.5 px-2 font-medium text-[#0B1F45] tabular-nums">
                       {formatChangeDate(row.month, row.day)}
                     </td>
                     <td className="py-2.5 px-2 font-mono-tabular text-xs sm:text-sm text-[#1746B5]">
