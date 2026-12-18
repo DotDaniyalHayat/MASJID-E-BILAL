@@ -43,22 +43,22 @@ export class ErrorBoundary extends React.Component<
     }
 
     return (
-      <div className="min-h-dvh islamic-emerald-bg text-[#F7F5EE] flex items-center justify-center p-6">
-        <div className="max-w-md w-full rounded-2xl bg-[#093224] border border-[#D4AF56]/50 p-6 text-center space-y-4 shadow-xl">
-          <div className="font-calligraphy text-2xl text-[#D4AF56]" dir="rtl">
+      <div className="min-h-dvh bg-[#071A3D] text-[#F8FBFF] flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-2xl bg-[#0B1F45] border border-[#93C5FD]/50 p-6 text-center space-y-4 shadow-xl">
+          <div className="font-calligraphy text-2xl text-[#93C5FD]" dir="rtl">
             مسجدِ بلال
           </div>
-          <h1 className="font-masjid text-xl font-bold tracking-[0.12em] text-[#F7F5EE]">
+          <h1 className="font-masjid text-xl font-bold tracking-[0.12em] text-[#F8FBFF]">
             MASJID-E-BILAL
           </h1>
-          <p className="text-sm text-[#D7E6DF] leading-relaxed">
+          <p className="text-sm text-[#DBEAFE] leading-relaxed">
             A display issue occurred while loading the prayer timetable. Reload to refresh the
             latest application files.
           </p>
           <button
             type="button"
             onClick={this.handleRecover}
-            className="min-h-[44px] px-5 rounded-xl bg-[#D4AF56] text-[#07271C] text-sm font-semibold hover:bg-[#E2C16B] transition-colors cursor-pointer"
+            className="min-h-[44px] px-5 rounded-xl bg-[#2563EB] text-white text-sm font-semibold hover:bg-[#1d4ed8] transition-colors cursor-pointer shadow-md"
           >
             Reload Timetable
           </button>

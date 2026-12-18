@@ -48,13 +48,13 @@ export const LegalModal: React.FC<LegalModalProps> = ({ type, onClose, language 
       aria-modal="true"
     >
       <div
-        className="w-full max-w-lg rounded-2xl bg-[#093224] text-[#F7F5EE] p-6 border border-[#D4AF56]/40 shadow-xl space-y-4"
+        className="w-full max-w-lg rounded-2xl bg-[#0B1F45] text-[#F7F5EE] p-6 border border-[#93C5FD]/40 shadow-xl space-y-4"
         onClick={(e) => e.stopPropagation()}
         dir={isUrdu ? 'rtl' : 'ltr'}
       >
-        <div className="flex items-center justify-between pb-3 border-b border-[#C9A24D]/20">
+        <div className="flex items-center justify-between pb-3 border-b border-[#60A5FA]/20">
           <h3
-            className={`font-display text-xl font-bold text-[#E2C16B] ${
+            className={`font-display text-xl font-bold text-[#60A5FA] ${
               isUrdu ? 'font-urdu' : ''
             }`}
           >
@@ -64,7 +64,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({ type, onClose, language 
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#F5E6C4] hover:bg-white/10 transition-colors cursor-pointer"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#DBEAFE] hover:bg-white/10 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -81,7 +81,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({ type, onClose, language 
         <button
           type="button"
           onClick={onClose}
-          className="w-full min-h-[44px] rounded-xl bg-[#D4AF56] text-[#07271C] text-sm font-semibold cursor-pointer hover:bg-[#E2C16B] transition-colors"
+          className="w-full min-h-[44px] rounded-xl bg-[#93C5FD] text-[#07271C] text-sm font-semibold cursor-pointer hover:bg-[#60A5FA] transition-colors"
         >
           {isUrdu ? 'بند کریں' : 'Close'}
         </button>

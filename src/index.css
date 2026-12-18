@@ -2,16 +2,18 @@
 
 @layer base {
   :root {
-    --glass-bg: rgba(255, 255, 255, 0.08);
-    --glass-bg-hover: rgba(255, 255, 255, 0.12);
-    --glass-border: rgba(255, 255, 255, 0.16);
-    --glass-border-subtle: rgba(255, 255, 255, 0.08);
-    --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --color-royal: #1746B5;
+    --color-deep-royal: #103A8C;
+    --color-electric: #2563EB;
+    --color-light-blue: #60A5FA;
+    --color-sky: #93C5FD;
+    --color-ice: #DBEAFE;
+    --color-midnight: #071A3D;
   }
 
   html {
-    background-color: #0b1329;
-    color: #f5f5f7;
+    background-color: #071A3D;
+    color: #F8FBFF;
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "SF Pro", "DM Sans", system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -20,43 +22,43 @@
   body {
     margin: 0;
     min-height: 100dvh;
-    background: radial-gradient(circle at 50% 0%, #172852 0%, #0b1329 60%, #050814 100%);
+    background: radial-gradient(circle at 50% 0%, #1746B5 0%, #071A3D 55%, #040E22 100%);
     background-attachment: fixed;
     overflow-x: hidden;
   }
 }
 
-/* Apple iOS Liquid Glass Utility Classes */
+/* Apple iOS 26 Liquid Glass Design System - Premium Blue Edition */
 .ios-glass {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.04) 100%);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  box-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.45), inset 0 1px 0 0 rgba(255, 255, 255, 0.2);
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.18) 0%, rgba(23, 70, 181, 0.08) 100%);
+  backdrop-filter: blur(28px) saturate(200%);
+  -webkit-backdrop-filter: blur(28px) saturate(200%);
+  border: 1px solid rgba(147, 197, 253, 0.25);
+  box-shadow: 0 16px 48px 0 rgba(7, 26, 61, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.3);
 }
 
 .ios-glass-card {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.03) 100%);
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.35), inset 0 1px 0 0 rgba(255, 255, 255, 0.15);
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.14) 0%, rgba(16, 58, 140, 0.06) 100%);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgba(147, 197, 253, 0.2);
+  box-shadow: 0 10px 36px 0 rgba(7, 26, 61, 0.5), inset 0 1px 0 0 rgba(255, 255, 255, 0.2);
   transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .ios-glass-card:hover {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.06) 100%);
-  border-color: rgba(255, 255, 255, 0.22);
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.22) 0%, rgba(23, 70, 181, 0.12) 100%);
+  border-color: rgba(147, 197, 253, 0.4);
   transform: translateY(-2px);
-  box-shadow: 0 14px 42px 0 rgba(0, 0, 0, 0.45), inset 0 1px 0 0 rgba(255, 255, 255, 0.25);
+  box-shadow: 0 18px 48px 0 rgba(7, 26, 61, 0.6), inset 0 1px 0 0 rgba(255, 255, 255, 0.35);
 }
 
 .ios-glass-active {
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.28) 0%, rgba(37, 99, 235, 0.12) 100%);
-  backdrop-filter: blur(24px) saturate(190%);
-  -webkit-backdrop-filter: blur(24px) saturate(190%);
-  border: 1px solid rgba(96, 165, 250, 0.45);
-  box-shadow: 0 12px 40px 0 rgba(37, 99, 235, 0.3), inset 0 1px 0 0 rgba(147, 197, 253, 0.4);
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.4) 0%, rgba(23, 70, 181, 0.25) 100%);
+  backdrop-filter: blur(28px) saturate(210%);
+  -webkit-backdrop-filter: blur(28px) saturate(210%);
+  border: 1px solid rgba(147, 197, 253, 0.6);
+  box-shadow: 0 16px 50px 0 rgba(37, 99, 235, 0.45), inset 0 1px 0 0 rgba(255, 255, 255, 0.5);
 }
 
 .font-masjid {
@@ -101,3 +103,30 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Repeated Logo Watermark Background */
+.logo-watermark-bg {
+  position: relative;
+}
+.logo-watermark-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url('/assets/aistudio/logo_transparent.png');
+  background-repeat: repeat;
+  background-size: 180px 180px;
+  opacity: 0.03;
+  pointer-events: none;
+  z-index: 0;
+}
+@media (min-width: 768px) {
+  .logo-watermark-bg::before {
+    background-size: 260px 260px;
+    opacity: 0.035;
+  }
+}
+.logo-watermark-bg > * {
+  position: relative;
+  z-index: 1;
+}
+

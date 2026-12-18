@@ -50,13 +50,27 @@ export function setStoredAdminToken(token: string): boolean {
 }
 
 export function getAuthUrlInfo(): AuthUrlInfo {
+  const pageOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+  const pageProtocol = typeof window !== 'undefined' ? window.location.protocol : 'https:';
   const rawConfiguredUrl = (
     import.meta.env.VITE_APP_URL ||
     import.meta.env.APP_URL ||
     ''
   ).trim();
-  const pageOrigin = typeof window !== 'undefined' ? window.location.origin : '';
-  const pageProtocol = typeof window !== 'undefined' ? window.location.protocol : 'https:';
+
+  // Always prefer window.location.origin when available to ensure same-origin requests
+  // and prevent cross-origin network errors or CORS blocks across preview/dev/production environments.
+  if (pageOrigin) {
+    return {
+      baseUrl: pageOrigin.replace(/\/+$/, ''),
+      source: 'window.location.origin',
+      rawConfiguredUrl,
+      pageOrigin,
+      pageProtocol,
+      mixedContentUpgraded: false,
+      isSameOrigin: true,
+    };
+  }
 
   if (rawConfiguredUrl && rawConfiguredUrl !== 'MY_APP_URL') {
     try {
@@ -90,20 +104,8 @@ export function getAuthUrlInfo(): AuthUrlInfo {
         isSameOrigin: !pageOrigin || parsed.origin === pageOrigin,
       };
     } catch {
-      // Fall through to window.location.origin if APP_URL is malformed
+      // Fall through to relative if APP_URL is malformed
     }
-  }
-
-  if (pageOrigin) {
-    return {
-      baseUrl: pageOrigin.replace(/\/+$/, ''),
-      source: 'window.location.origin',
-      rawConfiguredUrl,
-      pageOrigin,
-      pageProtocol,
-      mixedContentUpgraded: false,
-      isSameOrigin: true,
-    };
   }
 
   return {
