@@ -11,6 +11,20 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
     }
     hadController = true;
   });
+
+  const checkForSwUpdate = () => {
+    navigator.serviceWorker
+      .getRegistration()
+      .then((reg) => reg?.update())
+      .catch(() => {});
+  };
+
+  window.addEventListener('load', checkForSwUpdate);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      checkForSwUpdate();
+    }
+  });
 }
 
 createRoot(document.getElementById('root')!).render(

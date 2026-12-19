@@ -37,7 +37,10 @@ async function startServer() {
         maxAge: '1y',
         immutable: true,
         setHeaders(res, filePath) {
-          if (/\.(html|webmanifest)$/i.test(filePath) || /(sw|registerSW)\.js$/i.test(filePath)) {
+          if (
+            /\.(html|webmanifest|png|svg|ico|webp|jpe?g)$/i.test(filePath) ||
+            /(sw|registerSW)\.js$/i.test(filePath)
+          ) {
             res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
           }
         },

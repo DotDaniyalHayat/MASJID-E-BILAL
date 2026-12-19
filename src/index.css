@@ -112,7 +112,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background-image: url('/assets/aistudio/logo_transparent.png');
+  background-image: url('/assets/aistudio/logo_transparent.png?v=20261219');
   background-repeat: repeat;
   background-size: 180px 180px;
   opacity: 0.03;

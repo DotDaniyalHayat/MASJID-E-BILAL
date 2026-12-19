@@ -30,7 +30,7 @@ export default defineConfig(({command, mode}) => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
+        includeAssets: [],
         manifest: {
           id: '/',
           name: 'Masjid-e-Bilal Prayer Timetable',
@@ -43,19 +43,19 @@ export default defineConfig(({command, mode}) => {
           scope: '/',
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: '/pwa-192x192.png?v=20261219',
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: '/pwa-512x512.png?v=20261219',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: '/pwa-maskable-512x512.png?v=20261219',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
@@ -63,13 +63,30 @@ export default defineConfig(({command, mode}) => {
           ],
         },
         workbox: {
+          cacheId: 'masjid-bilal-v20261219',
+          dontCacheBustURLsMatching: /^assets\/.*-[A-Za-z0-9_-]{8}\.(js|css)$/,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           globIgnores: ['**/aistudio/**'],
+          ignoreURLParametersMatching: [/^v$/],
           cleanupOutdatedCaches: true,
           clientsClaim: true,
           skipWaiting: true,
           navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [
+            {
+              urlPattern: /\/assets\/aistudio\/logo_transparent\.png/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'masjid-logo-watermark-v20261219',
+                expiration: {
+                  maxEntries: 4,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
             {
               urlPattern: /^\/api\/timetable\/today/i,
               handler: 'NetworkFirst',

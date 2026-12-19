@@ -114,7 +114,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
           if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
             new Notification(`Masjid-e-Bilal: ${newest.title}`, {
               body: newest.body,
-              icon: '/pwa-192x192.png',
+              icon: '/pwa-192x192.png?v=20261219',
             });
           }
         }
@@ -291,7 +291,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
           {/* CENTER: Flexbox-Centered Official Transparent Logo & Title Stack */}
           <div className="flex flex-col items-center justify-center text-center min-w-0 pointer-events-none select-none">
             <img
-              src="/assets/logo-mark.png"
+              src="/assets/logo-mark.png?v=20261219"
               alt="Masjid-e-Bilal Official Logo"
               className="h-6 sm:h-7 w-auto mx-auto object-contain shrink-0 drop-shadow-[0_2px_8px_rgba(96,165,250,0.45)]"
             />
