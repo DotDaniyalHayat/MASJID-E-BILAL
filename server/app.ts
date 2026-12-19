@@ -14,14 +14,60 @@ import {
   requireAdmin,
   setSessionCookie,
 } from './auth.ts';
-import { getDb, hashPassword, restorePdfSchedule, verifyPassword } from './db.ts';
+import { getDb, hashPassword, logAdminActivity, restorePdfSchedule, verifyPassword } from './db.ts';
 import {
   PDF_ANNUAL_SCHEDULE,
+  addMinutesTo24Time,
+  formatTime24To12,
   isValidTime24,
   resolveAnnualTimingsForDate,
   type ScheduleRow,
 } from './pdfSchedule.ts';
 import { buildTodayTimetablePayload } from './timetableService.ts';
+
+function isSafeHttpUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return true;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+function cleanAlAdhanHhMm(raw?: string): string {
+  const m = /(\d{1,2}):(\d{2})/.exec(raw || '');
+  return m ? `${m[1].padStart(2, '0')}:${m[2]}` : '';
+}
+
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+function checkRateLimit(key: string, maxRequests: number, windowMs: number): boolean {
+  const now = Date.now();
+  const entry = rateBuckets.get(key);
+  if (!entry || entry.resetAt <= now) {
+    rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
+    return true;
+  }
+  if (entry.count >= maxRequests) return false;
+  entry.count += 1;
+  return true;
+}
+
+const BASE_ANN_CATEGORIES = new Set(['important', 'timing', 'jumuah', 'eid', 'general']);
+function mapExtendedCategory(rawCat: string): { base: string; extended: string } {
+  const clean = String(rawCat || 'general').trim().toLowerCase();
+  if (BASE_ANN_CATEGORIES.has(clean)) {
+    return { base: clean, extended: clean };
+  }
+  if (clean === 'emergency') return { base: 'important', extended: 'emergency' };
+  if (clean === 'ramadan' || clean === 'taraweeh') return { base: 'important', extended: clean };
+  if (['lecture', 'quran_class', 'funeral', 'nikah', 'program'].includes(clean)) {
+    return { base: 'general', extended: clean };
+  }
+  return { base: 'general', extended: 'general' };
+}
 
 export function createApiApp(): express.Express {
   const app = express();
@@ -180,6 +226,173 @@ export function createApiApp(): express.Express {
     res.json({ dispatches: rows });
   });
 
+  // Public platform data (Ramadan, Mosque Info, Events)
+  app.get('/api/platform/public', (_req, res) => {
+    res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=300');
+    try {
+      const db = getDb();
+      const todayIso = getKarachiDateInfo().isoDate;
+
+      const ramadanSettings = db.prepare(`SELECT * FROM ramadan_settings WHERE id = 1`).get();
+      const ramadanCalendar = db
+        .prepare(`SELECT * FROM ramadan_calendar ORDER BY day_number ASC`)
+        .all();
+      const mosqueInfo = db.prepare(`SELECT * FROM mosque_info WHERE id = 1`).get();
+      const events = db
+        .prepare(
+          `SELECT * FROM mosque_events
+           WHERE is_published = 1
+             AND (event_date = '' OR event_date >= ?)
+           ORDER BY CASE WHEN event_date = '' THEN 1 ELSE 0 END ASC, event_date ASC, id DESC`,
+        )
+        .all(todayIso);
+
+      res.json({
+        ramadan: {
+          settings: ramadanSettings,
+          calendar: ramadanCalendar,
+        },
+        mosqueInfo,
+        events,
+        karachiDate: todayIso,
+      });
+    } catch (err) {
+      res.status(500).json({ error: (err as Error).message || 'Failed to load platform data' });
+    }
+  });
+
+  // Monthly Prayer Calendar (combining Masjid-e-Bilal fixed Zuhr & annual Jamaat schedule with AlAdhan Karachi timings)
+  app.get('/api/timetable/month', async (req, res) => {
+    const nowKarachi = getKarachiDateInfo();
+    const year = Number(req.query.year || nowKarachi.year);
+    const month = Number(req.query.month || nowKarachi.month);
+    if (!Number.isInteger(year) || year < 2020 || year > 2050 || !Number.isInteger(month) || month < 1 || month > 12) {
+      res.status(400).json({ error: 'Valid year and month are required' });
+      return;
+    }
+
+    res.setHeader('Cache-Control', 'public, max-age=600, s-maxage=3600, stale-while-revalidate=86400');
+    try {
+      const db = getDb();
+      const settings = db
+        .prepare(`SELECT zuhr_fixed_time, maghrib_offset_minutes, karachi_city, karachi_country, calculation_method FROM mosque_settings WHERE id = 1`)
+        .get() as {
+          zuhr_fixed_time: string;
+          maghrib_offset_minutes: number;
+          karachi_city: string;
+          karachi_country: string;
+          calculation_method: number;
+        };
+      const hijriAdj = db
+        .prepare(`SELECT adjustment_days FROM hijri_date_settings WHERE id = 1`)
+        .get() as { adjustment_days: number };
+      const scheduleRows = db
+        .prepare(`SELECT id, month, day, fajr, asr, isha, is_default_pdf FROM prayer_schedule ORDER BY month ASC, day ASC`)
+        .all() as unknown as ScheduleRow[];
+
+      const city = settings.karachi_city || 'Karachi';
+      const country = settings.karachi_country || 'Pakistan';
+      const method = settings.calculation_method || 1;
+      const adj = hijriAdj?.adjustment_days || 0;
+      const offset = Number(settings.maghrib_offset_minutes || 0);
+      const zuhr24 = settings.zuhr_fixed_time || '13:30';
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      let apiDays: Array<{
+        timings?: Record<string, string>;
+        date?: {
+          gregorian?: { day?: string; weekday?: { en?: string } };
+          hijri?: { day?: string; month?: { en?: string; ar?: string } };
+        };
+      }> = [];
+      let apiSource: 'aladhan' | 'fallback' = 'aladhan';
+
+      try {
+        const url = `https://api.aladhan.com/v1/calendarByCity/${year}/${month}?city=${encodeURIComponent(city)}&country=${encodeURIComponent(country)}&method=${method}&school=1&adjustment=${adj}`;
+        const response = await fetch(url, { signal: controller.signal });
+        if (response.ok) {
+          const json = (await response.json()) as { data?: typeof apiDays };
+          apiDays = Array.isArray(json.data) ? json.data : [];
+        } else {
+          apiSource = 'fallback';
+        }
+      } catch {
+        apiSource = 'fallback';
+      } finally {
+        clearTimeout(timer);
+      }
+
+      const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+      const days = [];
+      for (let d = 1; d <= daysInMonth; d++) {
+        const annual = resolveAnnualTimingsForDate(scheduleRows, month, d);
+        const apiDay = apiDays[d - 1];
+        const t = apiDay?.timings || {};
+        const sunset24 = cleanAlAdhanHhMm(t.Sunset || t.Maghrib);
+        const maghrib24 = sunset24 ? addMinutesTo24Time(sunset24, offset) : '';
+        const dateIso = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const weekdayFallback = new Date(Date.UTC(year, month - 1, d)).toLocaleDateString('en-US', {
+          weekday: 'short',
+          timeZone: 'UTC',
+        });
+
+        days.push({
+          dateIso,
+          day: d,
+          weekday: apiDay?.date?.gregorian?.weekday?.en?.slice(0, 3) || weekdayFallback,
+          hijriDay: apiDay?.date?.hijri?.day || '',
+          hijriMonthEn: apiDay?.date?.hijri?.month?.en || '',
+          hijriMonthAr: apiDay?.date?.hijri?.month?.ar || '',
+          fajrJamaat: formatTime24To12(annual.fajr),
+          zuhrJamaat: formatTime24To12(zuhr24),
+          asrJamaat: formatTime24To12(annual.asr),
+          maghribJamaat: maghrib24 ? formatTime24To12(maghrib24) : '—',
+          ishaJamaat: formatTime24To12(annual.isha),
+          fajrAzan: cleanAlAdhanHhMm(t.Fajr) ? formatTime24To12(cleanAlAdhanHhMm(t.Fajr)) : '—',
+          sunrise: cleanAlAdhanHhMm(t.Sunrise) ? formatTime24To12(cleanAlAdhanHhMm(t.Sunrise)) : '—',
+          dhuhrAzan: cleanAlAdhanHhMm(t.Dhuhr) ? formatTime24To12(cleanAlAdhanHhMm(t.Dhuhr)) : '—',
+          asrAzan: cleanAlAdhanHhMm(t.Asr) ? formatTime24To12(cleanAlAdhanHhMm(t.Asr)) : '—',
+          sunset: sunset24 ? formatTime24To12(sunset24) : '—',
+          maghribAzan: cleanAlAdhanHhMm(t.Maghrib) ? formatTime24To12(cleanAlAdhanHhMm(t.Maghrib)) : '—',
+          ishaAzan: cleanAlAdhanHhMm(t.Isha) ? formatTime24To12(cleanAlAdhanHhMm(t.Isha)) : '—',
+        });
+      }
+
+      res.json({ year, month, source: apiSource, city, days });
+    } catch (err) {
+      res.status(500).json({ error: (err as Error).message || 'Unable to load monthly calendar' });
+    }
+  });
+
+  // Public contact form submission
+  app.post('/api/contact', (req, res) => {
+    const ipKey = `contact:${req.ip || req.headers['x-forwarded-for'] || 'unknown'}`;
+    if (!checkRateLimit(ipKey, 6, 15 * 60 * 1000)) {
+      res.status(429).json({ error: 'Too many messages submitted. Please wait a few minutes and try again.' });
+      return;
+    }
+    const { senderName, senderEmail, senderPhone, subject, message } = req.body || {};
+    const name = String(senderName || '').trim();
+    const body = String(message || '').trim();
+    if (!name || name.length < 2 || !body || body.length < 5) {
+      res.status(400).json({ error: 'Please provide your name and a message.' });
+      return;
+    }
+    const db = getDb();
+    db.prepare(
+      `INSERT INTO contact_messages (sender_name, sender_email, sender_phone, subject, message)
+       VALUES (?, ?, ?, ?, ?)`,
+    ).run(
+      name.slice(0, 120),
+      String(senderEmail || '').trim().slice(0, 160),
+      String(senderPhone || '').trim().slice(0, 40),
+      String(subject || 'General Inquiry').trim().slice(0, 160),
+      body.slice(0, 2000),
+    );
+    res.json({ ok: true });
+  });
+
   // ---------------------------------------------------------------------------
   // ADMIN AUTH ROUTES
   // ---------------------------------------------------------------------------
@@ -198,6 +411,11 @@ export function createApiApp(): express.Express {
   });
 
   app.post('/api/admin/login', (req, res) => {
+    const ipKey = `login:${req.ip || req.headers['x-forwarded-for'] || 'unknown'}`;
+    if (!checkRateLimit(ipKey, 20, 10 * 60 * 1000)) {
+      res.status(429).json({ error: 'Too many login attempts. Please wait a few minutes and try again.' });
+      return;
+    }
     const { username, password } = req.body || {};
     const cleanUser = String(username || '').trim();
     const rawPass = String(password || '');
@@ -722,12 +940,16 @@ export function createApiApp(): express.Express {
 
   // Announcements & Notification Dispatch
   app.post('/api/admin/announcements', requireAdmin, (req, res) => {
+    const admin = (req as express.Request & { admin: { username: string } }).admin;
     const {
       titleEn,
       titleUr,
       bodyEn,
       bodyUr,
       category,
+      priority,
+      startTime,
+      imageUrl,
       isPublished,
       startDate,
       expiryDate,
@@ -737,20 +959,33 @@ export function createApiApp(): express.Express {
       res.status(400).json({ error: 'Announcement title and body are required' });
       return;
     }
-    const allowedCats = ['important', 'timing', 'jumuah', 'eid', 'general'];
-    const cat = allowedCats.includes(category) ? category : 'general';
+    const cleanImg = String(imageUrl || '').trim();
+    if (!isSafeHttpUrl(cleanImg)) {
+      res.status(400).json({ error: 'Image URL must be a valid http(s) URL or relative path.' });
+      return;
+    }
+    const { base, extended } = mapExtendedCategory(String(category || 'general'));
+    const prio = ['normal', 'high', 'emergency'].includes(String(priority))
+      ? String(priority)
+      : extended === 'emergency'
+        ? 'emergency'
+        : 'normal';
     const db = getDb();
     const result = db
       .prepare(
-        `INSERT INTO announcements (title_en, title_ur, body_en, body_ur, category, is_published, start_date, expiry_date)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO announcements (title_en, title_ur, body_en, body_ur, category, extended_category, priority, start_time, image_url, is_published, start_date, expiry_date)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         String(titleEn).trim(),
         String(titleUr || '').trim(),
         String(bodyEn).trim(),
         String(bodyUr || '').trim(),
-        cat,
+        base,
+        extended,
+        prio,
+        String(startTime || '').trim().slice(0, 20),
+        cleanImg.slice(0, 500),
         isPublished ? 1 : 0,
         startDate ? String(startDate) : null,
         expiryDate ? String(expiryDate) : null,
@@ -761,11 +996,13 @@ export function createApiApp(): express.Express {
         `INSERT INTO notification_dispatches (announcement_id, title, body) VALUES (?, ?, ?)`,
       ).run(Number(result.lastInsertRowid), String(titleEn).trim(), String(bodyEn).trim());
     }
+    logAdminActivity(db, admin.username, 'create', 'announcements', String(titleEn).trim());
 
     res.json({ ok: true, id: Number(result.lastInsertRowid) });
   });
 
   app.put('/api/admin/announcements/:id', requireAdmin, (req, res) => {
+    const admin = (req as express.Request & { admin: { username: string } }).admin;
     const id = Number(req.params.id);
     const {
       titleEn,
@@ -773,6 +1010,9 @@ export function createApiApp(): express.Express {
       bodyEn,
       bodyUr,
       category,
+      priority,
+      startTime,
+      imageUrl,
       isPublished,
       startDate,
       expiryDate,
@@ -782,8 +1022,17 @@ export function createApiApp(): express.Express {
       res.status(400).json({ error: 'Valid announcement ID, title, and body are required' });
       return;
     }
-    const allowedCats = ['important', 'timing', 'jumuah', 'eid', 'general'];
-    const cat = allowedCats.includes(category) ? category : 'general';
+    const cleanImg = String(imageUrl || '').trim();
+    if (!isSafeHttpUrl(cleanImg)) {
+      res.status(400).json({ error: 'Image URL must be a valid http(s) URL or relative path.' });
+      return;
+    }
+    const { base, extended } = mapExtendedCategory(String(category || 'general'));
+    const prio = ['normal', 'high', 'emergency'].includes(String(priority))
+      ? String(priority)
+      : extended === 'emergency'
+        ? 'emergency'
+        : 'normal';
     const db = getDb();
 
     db.prepare(
@@ -793,6 +1042,10 @@ export function createApiApp(): express.Express {
          body_en = ?,
          body_ur = ?,
          category = ?,
+         extended_category = ?,
+         priority = ?,
+         start_time = ?,
+         image_url = ?,
          is_published = ?,
          start_date = ?,
          expiry_date = ?,
@@ -803,12 +1056,17 @@ export function createApiApp(): express.Express {
       String(titleUr || '').trim(),
       String(bodyEn).trim(),
       String(bodyUr || '').trim(),
-      cat,
+      base,
+      extended,
+      prio,
+      String(startTime || '').trim().slice(0, 20),
+      cleanImg.slice(0, 500),
       isPublished ? 1 : 0,
       startDate ? String(startDate) : null,
       expiryDate ? String(expiryDate) : null,
       id,
     );
+    logAdminActivity(db, admin.username, 'update', 'announcements', String(titleEn).trim());
 
     if (isPublished && sendPush) {
       db.prepare(
@@ -828,6 +1086,234 @@ export function createApiApp(): express.Express {
     const db = getDb();
     db.prepare(`DELETE FROM announcements WHERE id = ?`).run(id);
     res.json({ ok: true });
+  });
+
+  // ---------------------------------------------------------------------------
+  // RAMADAN SETTINGS & 30-DAY CALENDAR
+  // ---------------------------------------------------------------------------
+
+  app.get('/api/admin/ramadan', requireAdmin, (_req, res) => {
+    const db = getDb();
+    const settings = db.prepare(`SELECT * FROM ramadan_settings WHERE id = 1`).get();
+    const calendar = db.prepare(`SELECT * FROM ramadan_calendar ORDER BY day_number ASC`).all();
+    res.json({ settings, calendar });
+  });
+
+  app.put('/api/admin/ramadan', requireAdmin, (req, res) => {
+    const admin = (req as express.Request & { admin: { username: string } }).admin;
+    const b = req.body || {};
+    const db = getDb();
+    db.prepare(
+      `UPDATE ramadan_settings SET
+         is_enabled = ?,
+         year_hijri = ?,
+         taraweeh_time = ?,
+         taraweeh_note_en = ?,
+         taraweeh_note_ur = ?,
+         khatam_date = ?,
+         khatam_note_en = ?,
+         khatam_note_ur = ?,
+         laylat_qadr_note_en = ?,
+         laylat_qadr_note_ur = ?,
+         eid_note_en = ?,
+         eid_note_ur = ?,
+         updated_at = datetime('now')
+       WHERE id = 1`,
+    ).run(
+      b.isEnabled ? 1 : 0,
+      Number(b.yearHijri) || 1447,
+      String(b.taraweehTime || '').trim(),
+      String(b.taraweehNoteEn || '').trim(),
+      String(b.taraweehNoteUr || '').trim(),
+      String(b.khatamDate || '').trim(),
+      String(b.khatamNoteEn || '').trim(),
+      String(b.khatamNoteUr || '').trim(),
+      String(b.laylatQadrNoteEn || '').trim(),
+      String(b.laylatQadrNoteUr || '').trim(),
+      String(b.eidNoteEn || '').trim(),
+      String(b.eidNoteUr || '').trim(),
+    );
+    logAdminActivity(db, admin.username, 'update', 'ramadan', `enabled=${b.isEnabled ? 'yes' : 'no'}`);
+    res.json({ ok: true });
+  });
+
+  app.put('/api/admin/ramadan/calendar', requireAdmin, (req, res) => {
+    const admin = (req as express.Request & { admin: { username: string } }).admin;
+    const days = Array.isArray(req.body?.days) ? req.body.days : [];
+    const db = getDb();
+    const upsert = db.prepare(
+      `INSERT INTO ramadan_calendar (day_number, gregorian_date, sehri_end, iftar_time, note_en, note_ur)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(day_number) DO UPDATE SET
+         gregorian_date = excluded.gregorian_date,
+         sehri_end = excluded.sehri_end,
+         iftar_time = excluded.iftar_time,
+         note_en = excluded.note_en,
+         note_ur = excluded.note_ur`,
+    );
+    db.exec('BEGIN');
+    try {
+      for (const row of days) {
+        const dayNum = Number(row.dayNumber ?? row.day_number);
+        if (!Number.isInteger(dayNum) || dayNum < 1 || dayNum > 30) continue;
+        upsert.run(
+          dayNum,
+          String(row.gregorianDate ?? row.gregorian_date ?? '').trim(),
+          String(row.sehriEnd ?? row.sehri_end ?? '').trim(),
+          String(row.iftarTime ?? row.iftar_time ?? '').trim(),
+          String(row.noteEn ?? row.note_en ?? '').trim(),
+          String(row.noteUr ?? row.note_ur ?? '').trim(),
+        );
+      }
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      res.status(400).json({ error: (err as Error).message });
+      return;
+    }
+    logAdminActivity(db, admin.username, 'update', 'ramadan_calendar', `${days.length} rows`);
+    res.json({ ok: true });
+  });
+
+  // ---------------------------------------------------------------------------
+  // MOSQUE INFO, EVENTS, CONTACT MESSAGES, AUDIT LOG, BACKUP/RESTORE
+  // ---------------------------------------------------------------------------
+
+  app.get('/api/admin/mosque-info', requireAdmin, (_req, res) => {
+    const db = getDb();
+    const info = db.prepare(`SELECT * FROM mosque_info WHERE id = 1`).get();
+    const events = db.prepare(`SELECT * FROM mosque_events ORDER BY event_date ASC, id DESC`).all();
+    res.json({ info, events });
+  });
+
+  app.put('/api/admin/mosque-info', requireAdmin, (req, res) => {
+    const admin = (req as express.Request & { admin: { username: string } }).admin;
+    const b = req.body || {};
+    const mapsUrl = String(b.mapsUrl || '').trim();
+    if (!isSafeHttpUrl(mapsUrl)) {
+      res.status(400).json({ error: 'Maps URL must start with http:// or https://' });
+      return;
+    }
+    const db = getDb();
+    db.prepare(
+      `UPDATE mosque_info SET
+         about_en = ?, about_ur = ?, history_en = ?, history_ur = ?,
+         address = ?, phone = ?, whatsapp = ?, email = ?, maps_url = ?,
+         imam_name = ?, imam_bio_en = ?, imam_bio_ur = ?,
+         facilities_en = ?, facilities_ur = ?, updated_at = datetime('now')
+       WHERE id = 1`,
+    ).run(
+      String(b.aboutEn || '').trim(),
+      String(b.aboutUr || '').trim(),
+      String(b.historyEn || '').trim(),
+      String(b.historyUr || '').trim(),
+      String(b.address || '').trim(),
+      String(b.phone || '').trim(),
+      String(b.whatsapp || '').trim(),
+      String(b.email || '').trim(),
+      mapsUrl,
+      String(b.imamName || '').trim(),
+      String(b.imamBioEn || '').trim(),
+      String(b.imamBioUr || '').trim(),
+      String(b.facilitiesEn || '').trim(),
+      String(b.facilitiesUr || '').trim(),
+    );
+    logAdminActivity(db, admin.username, 'update', 'mosque_info', 'Updated mosque profile');
+    res.json({ ok: true });
+  });
+
+  app.post('/api/admin/events', requireAdmin, (req, res) => {
+    const admin = (req as express.Request & { admin: { username: string } }).admin;
+    const b = req.body || {};
+    if (!String(b.titleEn || '').trim()) {
+      res.status(400).json({ error: 'Event title is required.' });
+      return;
+    }
+    const db = getDb();
+    const result = db
+      .prepare(
+        `INSERT INTO mosque_events (
+           title_en, title_ur, description_en, description_ur, category,
+           event_date, start_time, end_time, location_note, is_published
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        String(b.titleEn).trim(),
+        String(b.titleUr || '').trim(),
+        String(b.descriptionEn || '').trim(),
+        String(b.descriptionUr || '').trim(),
+        String(b.category || 'program').trim(),
+        String(b.eventDate || '').trim(),
+        String(b.startTime || '').trim(),
+        String(b.endTime || '').trim(),
+        String(b.locationNote || '').trim(),
+        b.isPublished === false ? 0 : 1,
+      );
+    logAdminActivity(db, admin.username, 'create', 'events', String(b.titleEn).trim());
+    res.json({ ok: true, id: Number(result.lastInsertRowid) });
+  });
+
+  app.delete('/api/admin/events/:id', requireAdmin, (req, res) => {
+    const admin = (req as express.Request & { admin: { username: string } }).admin;
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      res.status(400).json({ error: 'Invalid event ID' });
+      return;
+    }
+    const db = getDb();
+    db.prepare(`DELETE FROM mosque_events WHERE id = ?`).run(id);
+    logAdminActivity(db, admin.username, 'delete', 'events', `#${id}`);
+    res.json({ ok: true });
+  });
+
+  app.get('/api/admin/contact-messages', requireAdmin, (_req, res) => {
+    const db = getDb();
+    const messages = db.prepare(`SELECT * FROM contact_messages ORDER BY id DESC LIMIT 100`).all();
+    res.json({ messages });
+  });
+
+  app.put('/api/admin/contact-messages/:id', requireAdmin, (req, res) => {
+    const id = Number(req.params.id);
+    const status = ['unread', 'read', 'archived'].includes(String(req.body?.status))
+      ? String(req.body.status)
+      : 'read';
+    const db = getDb();
+    db.prepare(`UPDATE contact_messages SET status = ? WHERE id = ?`).run(status, id);
+    res.json({ ok: true });
+  });
+
+  app.delete('/api/admin/contact-messages/:id', requireAdmin, (req, res) => {
+    const id = Number(req.params.id);
+    const db = getDb();
+    db.prepare(`DELETE FROM contact_messages WHERE id = ?`).run(id);
+    res.json({ ok: true });
+  });
+
+  app.get('/api/admin/activity', requireAdmin, (_req, res) => {
+    const db = getDb();
+    const logs = db.prepare(`SELECT * FROM admin_audit_log ORDER BY id DESC LIMIT 100`).all();
+    res.json({ logs });
+  });
+
+  app.get('/api/admin/export', requireAdmin, (_req, res) => {
+    const db = getDb();
+    const backup = {
+      exportedAt: new Date().toISOString(),
+      version: 1,
+      mosque_settings: db.prepare(`SELECT * FROM mosque_settings WHERE id = 1`).get(),
+      prayer_schedule: db.prepare(`SELECT * FROM prayer_schedule ORDER BY month ASC, day ASC`).all(),
+      prayer_overrides: db.prepare(`SELECT * FROM prayer_overrides`).all(),
+      hijri_date_settings: db.prepare(`SELECT * FROM hijri_date_settings WHERE id = 1`).get(),
+      qaza_settings: db.prepare(`SELECT * FROM qaza_settings WHERE id = 1`).get(),
+      eid_prayer: db.prepare(`SELECT * FROM eid_prayer WHERE id = 1`).get(),
+      announcements: db.prepare(`SELECT * FROM announcements ORDER BY id ASC`).all(),
+      ramadan_settings: db.prepare(`SELECT * FROM ramadan_settings WHERE id = 1`).get(),
+      ramadan_calendar: db.prepare(`SELECT * FROM ramadan_calendar ORDER BY day_number ASC`).all(),
+      mosque_info: db.prepare(`SELECT * FROM mosque_info WHERE id = 1`).get(),
+      mosque_events: db.prepare(`SELECT * FROM mosque_events ORDER BY id ASC`).all(),
+    };
+    res.setHeader('Content-Disposition', 'attachment; filename="masjid-e-bilal-backup.json"');
+    res.json(backup);
   });
 
   return app;

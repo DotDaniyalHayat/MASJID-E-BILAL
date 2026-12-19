@@ -1,11 +1,101 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { NotFoundPage } from './components/NotFoundPage';
 import { PublicTimetable } from './components/PublicTimetable';
-import type { Language, TimetablePayload } from './types/timetable';
+import type {
+  AppRoute,
+  Language,
+  PublicPlatformPayload,
+  TimetablePayload,
+} from './types/timetable';
+import type { ShareCardPayload } from './components/ShareCardModal';
 import { buildInstantInitialTimetable } from './utils/instantTimetable';
 
 const AdminPanel = lazy(() =>
   import('./components/AdminPanel').then((m) => ({ default: m.AdminPanel })),
 );
+const RamadanSection = lazy(() =>
+  import('./components/RamadanSection').then((m) => ({ default: m.RamadanSection })),
+);
+const CommunityPage = lazy(() =>
+  import('./components/CommunityPage').then((m) => ({ default: m.CommunityPage })),
+);
+const DigitalDisplay = lazy(() =>
+  import('./components/DigitalDisplay').then((m) => ({ default: m.DigitalDisplay })),
+);
+const MonthlyCalendarModal = lazy(() =>
+  import('./components/MonthlyCalendarModal').then((m) => ({ default: m.MonthlyCalendarModal })),
+);
+const ShareCardModal = lazy(() =>
+  import('./components/ShareCardModal').then((m) => ({ default: m.ShareCardModal })),
+);
+const SmartSearchModal = lazy(() =>
+  import('./components/SmartSearchModal').then((m) => ({ default: m.SmartSearchModal })),
+);
+
+function parseRouteFromPath(pathname: string): AppRoute {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  if (clean === '/' || clean === '/index.html') return 'home';
+  if (clean === '/ramadan') return 'ramadan';
+  if (clean === '/community' || clean === '/about' || clean === '/contact') return 'community';
+  if (clean === '/display' || clean === '/tv') return 'display';
+  if (clean === '/admin') return 'admin';
+  return 'notfound';
+}
+
+function getRoutePath(route: AppRoute): string {
+  switch (route) {
+    case 'home':
+      return '/';
+    case 'ramadan':
+      return '/ramadan';
+    case 'community':
+      return '/community';
+    case 'display':
+      return '/display';
+    case 'admin':
+      return '/admin';
+    default:
+      return '/';
+  }
+}
+
+const EMPTY_PLATFORM: PublicPlatformPayload = {
+  ramadan: {
+    settings: {
+      is_enabled: 0,
+      year_hijri: 1447,
+      taraweeh_time: '',
+      taraweeh_note_en: '',
+      taraweeh_note_ur: '',
+      khatam_date: '',
+      khatam_note_en: '',
+      khatam_note_ur: '',
+      laylat_qadr_note_en: '',
+      laylat_qadr_note_ur: '',
+      eid_note_en: '',
+      eid_note_ur: '',
+    },
+    calendar: [],
+  },
+  mosqueInfo: {
+    about_en: '',
+    about_ur: '',
+    history_en: '',
+    history_ur: '',
+    address: '',
+    phone: '',
+    whatsapp: '',
+    email: '',
+    maps_url: '',
+    imam_name: '',
+    imam_bio_en: '',
+    imam_bio_ur: '',
+    facilities_en: '',
+    facilities_ur: '',
+  },
+  events: [],
+  karachiDate: '',
+};
 
 function getInitialTimetable(): TimetablePayload {
   try {
@@ -19,8 +109,21 @@ function getInitialTimetable(): TimetablePayload {
   return buildInstantInitialTimetable();
 }
 
+const PageLoader = () => (
+  <div className="min-h-dvh flex items-center justify-center p-4 bg-[#071A3D]">
+    <div className="w-8 h-8 rounded-full border-2 border-[#93C5FD]/25 border-t-[#93C5FD] animate-spin" />
+  </div>
+);
+
 export default function App() {
-  const [view, setView] = useState<'public' | 'admin'>('public');
+  const [route, setRoute] = useState<AppRoute>(() =>
+    typeof window !== 'undefined' ? parseRouteFromPath(window.location.pathname) : 'home',
+  );
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [monthlyOpen, setMonthlyOpen] = useState(false);
+  const [shareCard, setShareCard] = useState<ShareCardPayload | null>(null);
+  const [platform, setPlatform] = useState<PublicPlatformPayload>(EMPTY_PLATFORM);
+
   const [language, setLanguage] = useState<Language>(() => {
     try {
       const saved = localStorage.getItem('masjid_lang');
@@ -38,11 +141,45 @@ export default function App() {
       return false;
     }
   });
+  const [textScale, setTextScale] = useState<'normal' | 'large' | 'xl'>(() => {
+    try {
+      const saved = localStorage.getItem('masjid_text_scale');
+      if (saved === 'large' || saved === 'xl') return saved;
+    } catch {
+      // ignore
+    }
+    return 'normal';
+  });
 
   const [timetable, setTimetable] = useState<TimetablePayload>(() => getInitialTimetable());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const inFlightRef = useRef<Promise<void> | null>(null);
+
+  useEffect(() => {
+    const pct = textScale === 'xl' ? '112%' : textScale === 'large' ? '106%' : '100%';
+    document.documentElement.style.fontSize = pct;
+  }, [textScale]);
+
+  useEffect(() => {
+    const onPopState = () => setRoute(parseRouteFromPath(window.location.pathname));
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      } else if (e.key === 'Escape') {
+        setSearchOpen(false);
+        setMonthlyOpen(false);
+        setShareCard(null);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
 
   const fetchTimetable = useCallback((forceFresh = false) => {
     if (inFlightRef.current && !forceFresh) {
@@ -87,15 +224,45 @@ export default function App() {
     return task;
   }, []);
 
+  const fetchPlatform = useCallback(async () => {
+    try {
+      const res = await fetch('/api/platform/public');
+      if (!res.ok) return;
+      const json = (await res.json()) as PublicPlatformPayload;
+      setPlatform(json);
+    } catch {
+      // keep existing state cleanly
+    }
+  }, []);
+
   useEffect(() => {
     fetchTimetable(false);
+    fetchPlatform();
     const interval = window.setInterval(() => {
       if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
         fetchTimetable(false);
       }
     }, 1000 * 60 * 15);
     return () => window.clearInterval(interval);
-  }, [fetchTimetable]);
+  }, [fetchTimetable, fetchPlatform]);
+
+  const navigate = useCallback(
+    (nextRoute: AppRoute, options?: { sectionId?: string }) => {
+      setRoute(nextRoute);
+      const nextPath = getRoutePath(nextRoute);
+      if (typeof window !== 'undefined' && window.location.pathname !== nextPath) {
+        window.history.pushState({}, '', nextPath);
+      }
+      if (options?.sectionId) {
+        window.setTimeout(() => {
+          document.getElementById(options.sectionId!)?.scrollIntoView({ behavior: 'smooth' });
+        }, 120);
+      } else {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    },
+    [],
+  );
 
   const handleLanguageChange = useCallback((lang: Language) => {
     setLanguage(lang);
@@ -118,39 +285,134 @@ export default function App() {
     });
   }, []);
 
-  const handleOpenAdmin = useCallback(() => setView('admin'), []);
-  const handleBackToSite = useCallback(() => setView('public'), []);
-  const handleDataUpdated = useCallback(() => fetchTimetable(true), [fetchTimetable]);
+  const handleCycleTextScale = useCallback(() => {
+    setTextScale((prev) => {
+      const next = prev === 'normal' ? 'large' : prev === 'large' ? 'xl' : 'normal';
+      try {
+        localStorage.setItem('masjid_text_scale', next);
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
+  const handleDataUpdated = useCallback(() => {
+    fetchTimetable(true);
+    fetchPlatform();
+  }, [fetchTimetable, fetchPlatform]);
+
   const handleRefresh = useCallback(() => fetchTimetable(true), [fetchTimetable]);
 
-  if (view === 'admin') {
-    return (
-      <Suspense
-        fallback={
-          <div className="min-h-dvh islamic-lattice-bg flex items-center justify-center p-4">
-            <div className="w-8 h-8 rounded-full border-2 border-[#1746B5]/20 border-t-[#1746B5] animate-spin" />
-          </div>
-        }
-      >
-        <AdminPanel
-          onBackToSite={handleBackToSite}
-          onDataUpdated={handleDataUpdated}
-        />
-      </Suspense>
-    );
-  }
+  const shellBg = {
+    background: 'radial-gradient(circle at 50% 0%, #172852 0%, #0b1329 60%, #050814 100%)',
+    backgroundAttachment: 'fixed',
+  };
 
   return (
-    <PublicTimetable
-      data={timetable}
-      loading={loading}
-      error={error}
-      language={language}
-      onLanguageChange={handleLanguageChange}
-      reduceMotion={reduceMotion}
-      onToggleReduceMotion={handleToggleReduceMotion}
-      onOpenAdmin={handleOpenAdmin}
-      onRefresh={handleRefresh}
-    />
+    <>
+      {route === 'admin' && (
+        <Suspense fallback={<PageLoader />}>
+          <AdminPanel
+            onBackToSite={() => navigate('home')}
+            onDataUpdated={handleDataUpdated}
+          />
+        </Suspense>
+      )}
+
+      {route === 'display' && (
+        <Suspense fallback={<PageLoader />}>
+          <DigitalDisplay
+            data={timetable}
+            onExit={() => navigate('home')}
+            onRefresh={handleRefresh}
+          />
+        </Suspense>
+      )}
+
+      {route === 'notfound' && <NotFoundPage onNavigate={navigate} />}
+
+      {(route === 'ramadan' || route === 'community') && (
+        <div
+          className="min-h-dvh text-[#f5f5f7] pt-5 sm:pt-7 logo-watermark-bg"
+          style={shellBg}
+          dir={language === 'ur' ? 'rtl' : 'ltr'}
+        >
+          <Suspense fallback={<PageLoader />}>
+            {route === 'ramadan' && (
+              <RamadanSection
+                language={language}
+                settings={platform.ramadan.settings}
+                calendar={platform.ramadan.calendar}
+                announcements={timetable.announcements}
+                onShareCard={setShareCard}
+                onBackHome={() => navigate('home')}
+              />
+            )}
+            {route === 'community' && (
+              <CommunityPage
+                language={language}
+                mosqueInfo={platform.mosqueInfo}
+                events={platform.events}
+                onBackHome={() => navigate('home')}
+              />
+            )}
+          </Suspense>
+        </div>
+      )}
+
+      {route === 'home' && (
+        <PublicTimetable
+          data={timetable}
+          loading={loading}
+          error={error}
+          language={language}
+          onLanguageChange={handleLanguageChange}
+          reduceMotion={reduceMotion}
+          onToggleReduceMotion={handleToggleReduceMotion}
+          onOpenAdmin={() => navigate('admin')}
+          onRefresh={handleRefresh}
+          onNavigate={(r) => navigate(r)}
+          onOpenSearch={() => setSearchOpen(true)}
+          onOpenMonthlyCalendar={() => setMonthlyOpen(true)}
+          onShareCard={setShareCard}
+          ramadanEnabled={Boolean(platform.ramadan.settings.is_enabled)}
+          textScale={textScale}
+          onCycleTextScale={handleCycleTextScale}
+        />
+      )}
+
+      {/* Lazy-loaded global modals */}
+      {monthlyOpen && (
+        <Suspense fallback={null}>
+          <MonthlyCalendarModal
+            open={monthlyOpen}
+            onClose={() => setMonthlyOpen(false)}
+            language={language}
+          />
+        </Suspense>
+      )}
+      {shareCard && (
+        <Suspense fallback={null}>
+          <ShareCardModal
+            card={shareCard}
+            language={language}
+            onClose={() => setShareCard(null)}
+          />
+        </Suspense>
+      )}
+      {searchOpen && (
+        <Suspense fallback={null}>
+          <SmartSearchModal
+            open={searchOpen}
+            onClose={() => setSearchOpen(false)}
+            language={language}
+            timetable={timetable}
+            events={platform.events}
+            onNavigate={navigate}
+          />
+        </Suspense>
+      )}
+    </>
   );
 }

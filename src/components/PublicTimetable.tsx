@@ -7,14 +7,20 @@ import {
   ChevronRight,
   Download,
   Menu,
+  Moon,
   RefreshCw,
+  Search,
   Settings,
+  Share2,
   Sparkles,
+  Tv,
+  Users,
   X,
 } from 'lucide-react';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { usePWAInstall } from '../hooks/usePWAInstall';
-import type { Language, TimetablePayload } from '../types/timetable';
+import type { AppRoute, Language, TimetablePayload } from '../types/timetable';
+import type { ShareCardPayload } from './ShareCardModal';
 import { COPY, MONTH_NAMES_EN, MONTH_NAMES_UR } from '../utils/i18n';
 import {
   computeNextPrayer,
@@ -43,6 +49,13 @@ interface PublicTimetableProps {
   onToggleReduceMotion: () => void;
   onOpenAdmin: () => void;
   onRefresh: () => void;
+  onNavigate?: (route: AppRoute) => void;
+  onOpenSearch?: () => void;
+  onOpenMonthlyCalendar?: () => void;
+  onShareCard?: (card: ShareCardPayload) => void;
+  ramadanEnabled?: boolean;
+  textScale?: 'normal' | 'large' | 'xl';
+  onCycleTextScale?: () => void;
 }
 
 export const PublicTimetable: React.FC<PublicTimetableProps> = ({
@@ -55,6 +68,13 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
   onToggleReduceMotion,
   onOpenAdmin,
   onRefresh,
+  onNavigate,
+  onOpenSearch,
+  onOpenMonthlyCalendar,
+  onShareCard,
+  ramadanEnabled,
+  textScale = 'normal',
+  onCycleTextScale,
 }) => {
   const t = COPY[language];
   const isUrdu = language === 'ur';
@@ -66,6 +86,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
   const [showIOSGuide, setShowIOSGuide] = useState(false);
   const [expandedActiveKey, setExpandedActiveKey] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [quickMenuOpen, setQuickMenuOpen] = useState(false);
   const [legalModal, setLegalModal] = useState<'privacy' | 'terms' | null>(null);
 
   const toggleActivePrayerDetails = (key: string) => {
@@ -173,8 +194,22 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
       return;
     }
 
+    if (Notification.permission === 'denied') {
+      setAlertFeedback(
+        isUrdu
+          ? 'اطلاعات کی اجازت براؤزر میں بند ہے؛ براہ کرم براؤزر سیٹنگز سے فعال کریں۔'
+          : 'Notifications are currently blocked in browser settings.',
+      );
+      return;
+    }
+
     const permission = await Notification.requestPermission();
     if (permission !== 'granted') {
+      try {
+        localStorage.setItem('masjid_alerts_declined', 'true');
+      } catch {
+        // ignore
+      }
       setAlertFeedback(
         isUrdu
           ? 'براہ کرم براؤزر سیٹنگز سے اطلاعات کی اجازت دیں۔'
@@ -301,6 +336,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
             <div
               className="font-calligraphy text-[11px] sm:text-sm text-blue-300 leading-none mt-0.5 whitespace-nowrap"
               dir="rtl"
+              lang="ar"
             >
               مسجدِ بلال
             </div>
@@ -357,7 +393,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
               <button
                 type="button"
                 onClick={() => onLanguageChange('ur')}
-                className={`min-h-[32px] px-2.5 sm:px-3 rounded-lg text-[11px] sm:text-xs font-arabic font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                className={`min-h-[32px] px-2.5 sm:px-3 rounded-lg text-[11px] sm:text-xs font-urdu leading-none font-semibold transition-all whitespace-nowrap cursor-pointer ${
                   language === 'ur'
                     ? 'bg-blue-600 text-white shadow-md'
                     : 'text-slate-300 hover:text-white'
@@ -502,7 +538,132 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
       </header>
 
       {/* Main Content Container */}
-      <main className="max-w-5xl w-full mx-auto px-4 sm:px-6 pt-5 sm:pt-7 pb-8 flex-1 space-y-6">
+      <main className="max-w-5xl w-full mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-8 flex-1 space-y-5">
+        {/* Compact Platform Quick Navigation Bar */}
+        {onNavigate && (
+          <nav aria-label="Platform sections" className="relative">
+            <button
+              type="button"
+              onClick={() => setQuickMenuOpen((prev) => !prev)}
+              aria-expanded={quickMenuOpen}
+              aria-controls="platform-quick-menu"
+              className={`w-full min-h-[42px] px-4 rounded-2xl ios-glass text-xs sm:text-sm font-semibold text-white hover:bg-white/15 flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                quickMenuOpen ? 'border-[#93C5FD]/40 bg-white/12' : ''
+              } ${isUrdu ? 'font-urdu' : ''}`}
+            >
+              <span className="inline-flex items-center gap-2">
+                {quickMenuOpen ? (
+                  <X className="w-4 h-4 text-[#93C5FD]" />
+                ) : (
+                  <Menu className="w-4 h-4 text-[#93C5FD]" />
+                )}
+                <span>{isUrdu ? 'مینو' : 'Menu'}</span>
+              </span>
+              <ChevronDown
+                className={`w-4 h-4 text-[#93C5FD] transition-transform duration-200 ${
+                  quickMenuOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {quickMenuOpen && (
+              <div
+                id="platform-quick-menu"
+                className="mt-2 rounded-2xl ios-glass border border-[#93C5FD]/25 p-2 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-1.5 shadow-2xl"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuickMenuOpen(false);
+                    onNavigate('ramadan');
+                  }}
+                  className={`min-h-[42px] px-3.5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-2.5 cursor-pointer border transition-colors ${
+                    ramadanEnabled
+                      ? 'bg-[#2563EB] text-white border-[#93C5FD]/60 hover:bg-[#1D4ED8]'
+                      : 'bg-white/5 text-white border-white/10 hover:bg-white/15'
+                  } ${isUrdu ? 'font-urdu' : ''}`}
+                >
+                  <Moon className="w-4 h-4 text-[#DBEAFE] shrink-0" />
+                  <span>{isUrdu ? 'رمضان' : 'Ramadan'}</span>
+                </button>
+                {onOpenMonthlyCalendar && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuickMenuOpen(false);
+                      onOpenMonthlyCalendar();
+                    }}
+                    className={`min-h-[42px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-xs sm:text-sm font-semibold text-white hover:bg-white/15 inline-flex items-center gap-2.5 cursor-pointer transition-colors ${
+                      isUrdu ? 'font-urdu' : ''
+                    }`}
+                  >
+                    <CalendarDays className="w-4 h-4 text-[#93C5FD] shrink-0" />
+                    <span>{isUrdu ? 'ماہانہ کیلنڈر' : 'Monthly Calendar'}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuickMenuOpen(false);
+                    onNavigate('community');
+                  }}
+                  className={`min-h-[42px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-xs sm:text-sm font-semibold text-white hover:bg-white/15 inline-flex items-center gap-2.5 cursor-pointer transition-colors ${
+                    isUrdu ? 'font-urdu' : ''
+                  }`}
+                >
+                  <Users className="w-4 h-4 text-[#93C5FD] shrink-0" />
+                  <span>{isUrdu ? 'رابطہ و تعارف' : 'About & Contact'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuickMenuOpen(false);
+                    onNavigate('display');
+                  }}
+                  className={`min-h-[42px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-xs sm:text-sm font-semibold text-white hover:bg-white/15 inline-flex items-center gap-2.5 cursor-pointer transition-colors ${
+                    isUrdu ? 'font-urdu' : ''
+                  }`}
+                >
+                  <Tv className="w-4 h-4 text-[#93C5FD] shrink-0" />
+                  <span>{isUrdu ? 'ٹی وی ڈسپلے' : 'TV Display'}</span>
+                </button>
+                {onOpenSearch && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuickMenuOpen(false);
+                      onOpenSearch();
+                    }}
+                    aria-label="Search website"
+                    className={`min-h-[42px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-xs sm:text-sm font-semibold text-[#DBEAFE] hover:bg-white/15 inline-flex items-center gap-2.5 cursor-pointer transition-colors ${
+                      isUrdu ? 'font-urdu' : ''
+                    }`}
+                  >
+                    <Search className="w-4 h-4 text-[#93C5FD] shrink-0" />
+                    <span>{isUrdu ? 'تلاش' : 'Search'}</span>
+                  </button>
+                )}
+                {onCycleTextScale && (
+                  <button
+                    type="button"
+                    onClick={onCycleTextScale}
+                    aria-label="Adjust text size"
+                    title="Adjust text size"
+                    className={`min-h-[42px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-xs sm:text-sm font-semibold text-[#DBEAFE] hover:bg-white/15 inline-flex items-center justify-between gap-2.5 cursor-pointer transition-colors ${
+                      isUrdu ? 'font-urdu' : ''
+                    }`}
+                  >
+                    <span>{isUrdu ? 'متن کا سائز' : 'Text Size'}</span>
+                    <span className="font-mono-tabular text-[#93C5FD]">
+                      {textScale === 'normal' ? 'A' : textScale === 'large' ? 'A+' : 'A++'}
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
+          </nav>
+        )}
+
         {!isOnline && (
           <div
             className={`rounded-xl border border-[#93C5FD]/40 bg-[#103A8C] px-4 py-3 text-xs sm:text-sm text-[#F7F5EE] ${
@@ -565,7 +726,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
 
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-[#BFDBFE]">
                     {data.date.hijri.monthAr && (
-                      <span className="font-arabic text-base text-[#93C5FD]" dir="rtl">
+                      <span className="font-arabic text-base text-[#93C5FD]" dir="rtl" lang="ar">
                         {data.date.hijri.day} {data.date.hijri.monthAr} {data.date.hijri.year} هـ
                       </span>
                     )}
@@ -630,7 +791,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                         }`}
                       >
                         <div className="text-center space-y-1">
-                          <div className="font-arabic text-2xl font-bold text-[#93C5FD]" dir="rtl">
+                          <div className="font-arabic text-2xl font-bold text-[#93C5FD]" dir="rtl" lang="ar">
                             {prayer.nameAr}
                           </div>
                           <h2
@@ -823,7 +984,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                         }`}
                       >
                         <div className="space-y-0.5">
-                          <div className="font-arabic text-lg font-bold text-[#93C5FD]" dir="rtl">
+                          <div className="font-arabic text-lg font-bold text-[#93C5FD]" dir="rtl" lang="ar">
                             {prayer.nameAr}
                           </div>
                           <div
@@ -925,7 +1086,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                         }`}
                       >
                         <div className="space-y-1">
-                          <div className="font-arabic text-2xl font-bold text-[#93C5FD]" dir="rtl">
+                          <div className="font-arabic text-2xl font-bold text-[#93C5FD]" dir="rtl" lang="ar">
                             {prayer.nameAr}
                           </div>
                           <div
@@ -1019,7 +1180,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                               >
                                 {isUrdu ? activePrayer.nameUr : activePrayer.nameEn}
                               </span>
-                              <span className="font-arabic text-lg font-bold text-[#93C5FD]" dir="rtl">
+                              <span className="font-arabic text-lg font-bold text-[#93C5FD]" dir="rtl" lang="ar">
                                 {activePrayer.nameAr}
                               </span>
                               <span
@@ -1188,7 +1349,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
               <div className="rounded-2xl bg-[#0B1F45]/95 border border-[#93C5FD]/40 p-5 sm:p-6 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 pb-3 border-b border-[#60A5FA]/20">
                   <div>
-                    <div className="font-calligraphy text-lg sm:text-xl text-[#93C5FD]" dir="rtl">
+                    <div className="font-calligraphy text-lg sm:text-xl text-[#93C5FD]" dir="rtl" lang="ar">
                       صلاة الجمعة المباركة
                     </div>
                     <h2
@@ -1324,7 +1485,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                       >
                         {data.eid.eidType === 'fitr' ? t.eidFitrTitle : t.eidAdhaTitle}
                       </h2>
-                      <p className="font-arabic text-base text-[#93C5FD]" dir="rtl">
+                      <p className="font-arabic text-base text-[#93C5FD]" dir="rtl" lang="ar">
                         {data.eid.eidType === 'fitr' ? 'صلاة عيد الفطر' : 'صلاة عيد الأضحى'}
                       </p>
                     </div>
@@ -1366,7 +1527,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                   >
                     {t.announcementsTitle}
                   </h2>
-                  <span className="font-arabic text-base text-[#93C5FD]" dir="rtl">
+                  <span className="font-arabic text-base text-[#93C5FD]" dir="rtl" lang="ar">
                     إعلانات المسجد
                   </span>
                 </div>
@@ -1396,13 +1557,40 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                             </>
                           )}
                         </div>
-                        <h3
-                          className={`font-semibold text-[#F7F5EE] ${
-                            isUrdu ? 'font-urdu text-base sm:text-lg' : 'font-display text-xl'
-                          }`}
-                        >
-                          {isUrdu && item.title_ur ? item.title_ur : item.title_en}
-                        </h3>
+                        <div className="flex items-start justify-between gap-3">
+                          <h3
+                            className={`font-semibold text-[#F7F5EE] ${
+                              isUrdu ? 'font-urdu text-base sm:text-lg' : 'font-display text-xl'
+                            }`}
+                          >
+                            {isUrdu && item.title_ur ? item.title_ur : item.title_en}
+                          </h3>
+                          {onShareCard && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onShareCard({
+                                  kind:
+                                    item.category === 'jumuah'
+                                      ? 'jumuah'
+                                      : item.category === 'eid'
+                                        ? 'eid'
+                                        : item.extended_category === 'ramadan'
+                                          ? 'ramadan'
+                                          : 'announcement',
+                                  titleEn: item.title_en,
+                                  textEn: item.body_en,
+                                  textUr: item.body_ur || undefined,
+                                  reference: item.start_date || 'Masjid-e-Bilal Notice',
+                                })
+                              }
+                              aria-label="Share announcement card"
+                              className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-[#DBEAFE] cursor-pointer shrink-0"
+                            >
+                              <Share2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
                         <p
                           className={`text-sm text-[#DBEAFE] leading-relaxed ${
                             isUrdu ? 'font-urdu' : ''
@@ -1469,6 +1657,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
               <p
                 className="font-calligraphy text-2xl sm:text-3xl text-[#60A5FA] leading-relaxed"
                 dir="rtl"
+                lang="ar"
               >
                 {t.quranQuoteAr}
               </p>
@@ -1503,7 +1692,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                 <span className="font-masjid text-sm font-bold tracking-[0.12em] text-[#F7F5EE]">
                   MASJID-E-BILAL
                 </span>
-                <span className="font-calligraphy text-base text-[#93C5FD]" dir="rtl">
+                <span className="font-calligraphy text-base text-[#93C5FD]" dir="rtl" lang="ar">
                   مسجدِ بلال
                 </span>
               </div>

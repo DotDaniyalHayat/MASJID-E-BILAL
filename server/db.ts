@@ -195,6 +195,86 @@ export function getDb(): DatabaseSync {
       authority_verified_note TEXT NOT NULL DEFAULT '',
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS ramadan_settings (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      is_enabled INTEGER NOT NULL DEFAULT 0,
+      year_hijri INTEGER NOT NULL DEFAULT 1447,
+      taraweeh_time TEXT NOT NULL DEFAULT '',
+      taraweeh_note_en TEXT NOT NULL DEFAULT '',
+      taraweeh_note_ur TEXT NOT NULL DEFAULT '',
+      khatam_date TEXT NOT NULL DEFAULT '',
+      khatam_note_en TEXT NOT NULL DEFAULT '',
+      khatam_note_ur TEXT NOT NULL DEFAULT '',
+      laylat_qadr_note_en TEXT NOT NULL DEFAULT '',
+      laylat_qadr_note_ur TEXT NOT NULL DEFAULT '',
+      eid_note_en TEXT NOT NULL DEFAULT '',
+      eid_note_ur TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS ramadan_calendar (
+      day_number INTEGER PRIMARY KEY CHECK (day_number BETWEEN 1 AND 30),
+      gregorian_date TEXT NOT NULL DEFAULT '',
+      sehri_end TEXT NOT NULL DEFAULT '',
+      iftar_time TEXT NOT NULL DEFAULT '',
+      note_en TEXT NOT NULL DEFAULT '',
+      note_ur TEXT NOT NULL DEFAULT ''
+    );
+
+    CREATE TABLE IF NOT EXISTS mosque_info (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      about_en TEXT NOT NULL DEFAULT '',
+      about_ur TEXT NOT NULL DEFAULT '',
+      history_en TEXT NOT NULL DEFAULT '',
+      history_ur TEXT NOT NULL DEFAULT '',
+      address TEXT NOT NULL DEFAULT '',
+      phone TEXT NOT NULL DEFAULT '',
+      whatsapp TEXT NOT NULL DEFAULT '',
+      email TEXT NOT NULL DEFAULT '',
+      maps_url TEXT NOT NULL DEFAULT '',
+      imam_name TEXT NOT NULL DEFAULT '',
+      imam_bio_en TEXT NOT NULL DEFAULT '',
+      imam_bio_ur TEXT NOT NULL DEFAULT '',
+      facilities_en TEXT NOT NULL DEFAULT '',
+      facilities_ur TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS mosque_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title_en TEXT NOT NULL,
+      title_ur TEXT NOT NULL DEFAULT '',
+      description_en TEXT NOT NULL DEFAULT '',
+      description_ur TEXT NOT NULL DEFAULT '',
+      category TEXT NOT NULL DEFAULT 'program',
+      event_date TEXT NOT NULL DEFAULT '',
+      start_time TEXT NOT NULL DEFAULT '',
+      end_time TEXT NOT NULL DEFAULT '',
+      location_note TEXT NOT NULL DEFAULT '',
+      is_published INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS contact_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      sender_name TEXT NOT NULL,
+      sender_email TEXT NOT NULL DEFAULT '',
+      sender_phone TEXT NOT NULL DEFAULT '',
+      subject TEXT NOT NULL DEFAULT '',
+      message TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'unread' CHECK (status IN ('unread', 'read', 'archived')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS admin_audit_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      admin_username TEXT NOT NULL,
+      action TEXT NOT NULL,
+      module TEXT NOT NULL,
+      details TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
 
   // Ensure older DBs have is_default_seeded column
@@ -227,6 +307,21 @@ export function getDb(): DatabaseSync {
      WHERE id = 1 AND jumuah_note_en LIKE 'Bayan Starts: 12:30 PM%'`,
   ).run();
 
+  // Safe additive columns for enhanced announcements (keeps existing CHECK constraint compatible)
+  const annCols = db.prepare(`PRAGMA table_info(announcements)`).all() as Array<{ name: string }>;
+  if (!annCols.some((c) => c.name === 'priority')) {
+    db.exec(`ALTER TABLE announcements ADD COLUMN priority TEXT NOT NULL DEFAULT 'normal';`);
+  }
+  if (!annCols.some((c) => c.name === 'start_time')) {
+    db.exec(`ALTER TABLE announcements ADD COLUMN start_time TEXT NOT NULL DEFAULT '';`);
+  }
+  if (!annCols.some((c) => c.name === 'image_url')) {
+    db.exec(`ALTER TABLE announcements ADD COLUMN image_url TEXT NOT NULL DEFAULT '';`);
+  }
+  if (!annCols.some((c) => c.name === 'extended_category')) {
+    db.exec(`ALTER TABLE announcements ADD COLUMN extended_category TEXT NOT NULL DEFAULT '';`);
+  }
+
   seedInitialData(db);
   dbInstance = db;
   return db;
@@ -237,6 +332,8 @@ function seedInitialData(db: DatabaseSync): void {
   db.prepare(`INSERT OR IGNORE INTO hijri_date_settings (id) VALUES (1)`).run();
   db.prepare(`INSERT OR IGNORE INTO eid_prayer (id) VALUES (1)`).run();
   db.prepare(`INSERT OR IGNORE INTO qaza_settings (id) VALUES (1)`).run();
+  db.prepare(`INSERT OR IGNORE INTO ramadan_settings (id) VALUES (1)`).run();
+  db.prepare(`INSERT OR IGNORE INTO mosque_info (id) VALUES (1)`).run();
 
   const prayers = ['fajr', 'zuhr', 'asr', 'maghrib', 'isha'];
   const insertOverride = db.prepare(
@@ -298,3 +395,25 @@ export function restorePdfSchedule(db: DatabaseSync): void {
     throw err;
   }
 }
+
+export function logAdminActivity(
+  db: DatabaseSync,
+  adminUsername: string,
+  action: string,
+  module: string,
+  details = '',
+): void {
+  try {
+    db.prepare(
+      `INSERT INTO admin_audit_log (admin_username, action, module, details) VALUES (?, ?, ?, ?)`,
+    ).run(
+      String(adminUsername || 'admin').slice(0, 80),
+      String(action || 'update').slice(0, 80),
+      String(module || 'system').slice(0, 80),
+      String(details || '').slice(0, 300),
+    );
+  } catch {
+    // Never break the primary admin mutation if audit logging fails
+  }
+}
+

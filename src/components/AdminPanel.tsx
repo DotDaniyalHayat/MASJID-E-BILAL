@@ -13,6 +13,7 @@ import {
   EyeOff,
   KeyRound,
   LogOut,
+  Mail,
   Megaphone,
   Moon,
   Plus,
@@ -20,6 +21,7 @@ import {
   RotateCcw,
   Sun,
   Trash2,
+  Users,
 } from 'lucide-react';
 import {
   adminFetch,
@@ -34,6 +36,7 @@ import {
 import type { AnnouncementItem, AnnualScheduleRow, TimetablePayload } from '../types/timetable';
 import { MONTH_NAMES_EN } from '../utils/i18n';
 import { formatTime24To12Client } from '../utils/karachiClock';
+import { AdminPlatformTabs } from './AdminPlatformTabs';
 import { MosqueEmblem } from './MosqueEmblem';
 
 interface AdminPanelProps {
@@ -49,6 +52,10 @@ type AdminTab =
   | 'jumuah_eid'
   | 'hijri'
   | 'announcements'
+  | 'ramadan'
+  | 'community'
+  | 'messages'
+  | 'activity'
   | 'security';
 
 interface AdminOverview {
@@ -204,7 +211,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
   const [annTitleUr, setAnnTitleUr] = useState('');
   const [annBodyEn, setAnnBodyEn] = useState('');
   const [annBodyUr, setAnnBodyUr] = useState('');
-  const [annCategory, setAnnCategory] = useState<'important' | 'timing' | 'jumuah' | 'eid' | 'general'>('general');
+  const [annCategory, setAnnCategory] = useState<string>('general');
   const [annPublished, setAnnPublished] = useState(true);
   const [annStartDate, setAnnStartDate] = useState('');
   const [annExpiryDate, setAnnExpiryDate] = useState('');
@@ -823,6 +830,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
     { id: 'jumuah_eid', label: "Jumu'ah & Eid", icon: <Moon className="w-4 h-4" /> },
     { id: 'hijri', label: 'Hijri Date', icon: <Calendar className="w-4 h-4" /> },
     { id: 'announcements', label: 'Notices', icon: <Megaphone className="w-4 h-4" /> },
+    { id: 'ramadan', label: 'Ramadan', icon: <Moon className="w-4 h-4" /> },
+    { id: 'community', label: 'Info & Events', icon: <Users className="w-4 h-4" /> },
+    { id: 'messages', label: 'Messages', icon: <Mail className="w-4 h-4" /> },
+    { id: 'activity', label: 'Log & Backup', icon: <Activity className="w-4 h-4" /> },
     { id: 'security', label: 'Security', icon: <KeyRound className="w-4 h-4" /> },
   ];
 
@@ -974,7 +985,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="font-semibold text-[#0B1F45]">{prayer.nameEn}</span>
-                        <span className="font-arabic text-[#1746B5]">{prayer.nameUr}</span>
+                        <span className="font-urdu text-[#1746B5]" lang="ur" dir="rtl">{prayer.nameUr}</span>
                         {prayer.isOverridden && (
                           <span className="text-xs font-semibold text-[#2563EB]">
                             · Override Active
@@ -1661,7 +1672,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-semibold text-[#0B1F45]">{prayer.nameEn}</span>
-                        <span className="font-arabic text-[#1746B5]">{prayer.nameUr}</span>
+                        <span className="font-urdu text-[#1746B5]" lang="ur" dir="rtl">{prayer.nameUr}</span>
                         {prayer.isEndOverridden && (
                           <span className="text-xs font-semibold text-[#2563EB]">
                             · Manual Override Active
@@ -1797,7 +1808,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                   value={jumuahNoteUr}
                   onChange={(e) => setJumuahNoteUr(e.target.value)}
                   placeholder="مثال: خطبہ جمعہ 1:15 بجے شروع ہوگا"
-                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm font-arabic"
+                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm font-urdu"
                 />
               </div>
 
@@ -1885,7 +1896,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                   dir="rtl"
                   value={eidNoteUr}
                   onChange={(e) => setEidNoteUr(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm font-arabic"
+                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm font-urdu"
                 />
               </div>
 
@@ -1979,6 +1990,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                       dir="rtl"
                       value={hijriManualMonthAr}
                       onChange={(e) => setHijriManualMonthAr(e.target.value)}
+                      lang="ar"
                       placeholder="جمادى الأولى"
                       className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm font-arabic"
                     />
@@ -2031,17 +2043,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                 <label className="block text-xs font-semibold mb-1">Category</label>
                 <select
                   value={annCategory}
-                  onChange={(e) =>
-                    setAnnCategory(
-                      e.target.value as 'important' | 'timing' | 'jumuah' | 'eid' | 'general',
-                    )
-                  }
+                  onChange={(e) => setAnnCategory(e.target.value)}
                   className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
                 >
                   <option value="important">Important Announcement</option>
+                  <option value="emergency">Emergency Announcement</option>
                   <option value="timing">Prayer Timing Update</option>
                   <option value="jumuah">Jumu'ah Announcement</option>
                   <option value="eid">Eid Announcement</option>
+                  <option value="ramadan">Ramadan Announcement</option>
+                  <option value="taraweeh">Taraweeh Announcement</option>
+                  <option value="lecture">Islamic Lecture</option>
+                  <option value="quran_class">Quran Class</option>
+                  <option value="funeral">Funeral Announcement</option>
+                  <option value="nikah">Nikah Announcement</option>
+                  <option value="program">Mosque Program</option>
                   <option value="general">General Mosque Info</option>
                 </select>
               </div>
@@ -2064,7 +2080,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                   dir="rtl"
                   value={annTitleUr}
                   onChange={(e) => setAnnTitleUr(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm font-arabic"
+                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm font-urdu"
                 />
               </div>
 
@@ -2086,7 +2102,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                   dir="rtl"
                   value={annBodyUr}
                   onChange={(e) => setAnnBodyUr(e.target.value)}
-                  className="w-full rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] p-3 text-sm font-arabic"
+                  className="w-full rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] p-3 text-sm font-urdu"
                 />
               </div>
 
@@ -2184,7 +2200,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                             setAnnTitleUr(item.title_ur || '');
                             setAnnBodyEn(item.body_en);
                             setAnnBodyUr(item.body_ur || '');
-                            setAnnCategory(item.category);
+                            setAnnCategory(item.extended_category || item.category);
                             setAnnPublished(item.is_published === 1);
                             setAnnStartDate(item.start_date || '');
                             setAnnExpiryDate(item.expiry_date || '');
@@ -2250,6 +2266,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
               <span>Update Password</span>
             </button>
           </form>
+        )}
+
+        {(activeTab === 'ramadan' ||
+          activeTab === 'community' ||
+          activeTab === 'messages' ||
+          activeTab === 'activity') && (
+          <AdminPlatformTabs
+            activeTab={activeTab}
+            onNotify={(msg, isErr) => notify(isErr ? 'err' : 'ok', msg)}
+            onDataUpdated={onDataUpdated}
+          />
         )}
       </main>
     </div>

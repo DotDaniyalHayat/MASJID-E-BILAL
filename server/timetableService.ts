@@ -375,12 +375,12 @@ export async function buildTodayTimetablePayload(forceRefreshApi = false) {
 
   const announcements = db
     .prepare(
-      `SELECT id, title_en, title_ur, body_en, body_ur, category, start_date, expiry_date, created_at
+      `SELECT id, title_en, title_ur, body_en, body_ur, category, extended_category, priority, start_time, image_url, start_date, expiry_date, created_at
        FROM announcements
        WHERE is_published = 1
          AND (start_date IS NULL OR start_date = '' OR start_date <= ?)
          AND (expiry_date IS NULL OR expiry_date = '' OR expiry_date >= ?)
-       ORDER BY id DESC`,
+       ORDER BY CASE priority WHEN 'emergency' THEN 1 WHEN 'high' THEN 2 ELSE 3 END ASC, id DESC`,
     )
     .all(karachi.isoDate, karachi.isoDate) as Array<{
       id: number;
@@ -389,6 +389,10 @@ export async function buildTodayTimetablePayload(forceRefreshApi = false) {
       body_en: string;
       body_ur: string;
       category: string;
+      extended_category: string;
+      priority: string;
+      start_time: string;
+      image_url: string;
       start_date: string | null;
       expiry_date: string | null;
       created_at: string;

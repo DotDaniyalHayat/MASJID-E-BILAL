@@ -33,13 +33,32 @@ export interface PrayerItem {
   crossesMidnight?: boolean;
 }
 
+export type AnnouncementCategory =
+  | 'important'
+  | 'timing'
+  | 'jumuah'
+  | 'eid'
+  | 'ramadan'
+  | 'taraweeh'
+  | 'lecture'
+  | 'quran_class'
+  | 'funeral'
+  | 'nikah'
+  | 'program'
+  | 'emergency'
+  | 'general';
+
 export interface AnnouncementItem {
   id: number;
   title_en: string;
   title_ur: string;
   body_en: string;
   body_ur: string;
-  category: 'important' | 'timing' | 'jumuah' | 'eid' | 'general';
+  category: AnnouncementCategory | string;
+  extended_category?: string;
+  priority?: 'normal' | 'high' | 'emergency';
+  start_time?: string;
+  image_url?: string;
   is_published?: number;
   start_date: string | null;
   expiry_date: string | null;
@@ -146,3 +165,119 @@ export interface AnnualScheduleRow {
   isha: string | null;
   is_default_pdf: number;
 }
+
+export interface RamadanSettings {
+  is_enabled: number;
+  year_hijri: number;
+  taraweeh_time: string;
+  taraweeh_note_en: string;
+  taraweeh_note_ur: string;
+  khatam_date: string;
+  khatam_note_en: string;
+  khatam_note_ur: string;
+  laylat_qadr_note_en: string;
+  laylat_qadr_note_ur: string;
+  eid_note_en: string;
+  eid_note_ur: string;
+}
+
+export interface RamadanDayRow {
+  day_number: number;
+  gregorian_date: string;
+  sehri_end: string;
+  iftar_time: string;
+  note_en: string;
+  note_ur: string;
+}
+
+export interface MosqueInfo {
+  about_en: string;
+  about_ur: string;
+  history_en: string;
+  history_ur: string;
+  address: string;
+  phone: string;
+  whatsapp: string;
+  email: string;
+  maps_url: string;
+  imam_name: string;
+  imam_bio_en: string;
+  imam_bio_ur: string;
+  facilities_en: string;
+  facilities_ur: string;
+}
+
+export interface MosqueEventItem {
+  id: number;
+  title_en: string;
+  title_ur: string;
+  description_en: string;
+  description_ur: string;
+  category: string;
+  event_date: string;
+  start_time: string;
+  end_time: string;
+  location_note: string;
+  is_published: number;
+  created_at?: string;
+}
+
+export interface ContactMessageItem {
+  id: number;
+  sender_name: string;
+  sender_email: string;
+  sender_phone: string;
+  subject: string;
+  message: string;
+  status: 'unread' | 'read' | 'archived';
+  created_at: string;
+}
+
+export interface AuditLogItem {
+  id: number;
+  admin_username: string;
+  action: string;
+  module: string;
+  details: string;
+  created_at: string;
+}
+
+export interface PublicPlatformPayload {
+  ramadan: {
+    settings: RamadanSettings;
+    calendar: RamadanDayRow[];
+  };
+  mosqueInfo: MosqueInfo;
+  events: MosqueEventItem[];
+  karachiDate: string;
+}
+
+export interface MonthlyCalendarDay {
+  dateIso: string;
+  day: number;
+  weekday: string;
+  hijriDay: string;
+  hijriMonthEn: string;
+  hijriMonthAr: string;
+  fajrJamaat: string;
+  zuhrJamaat: string;
+  asrJamaat: string;
+  maghribJamaat: string;
+  ishaJamaat: string;
+  fajrAzan: string;
+  sunrise: string;
+  dhuhrAzan: string;
+  asrAzan: string;
+  sunset: string;
+  maghribAzan: string;
+  ishaAzan: string;
+}
+
+export type AppRoute =
+  | 'home'
+  | 'ramadan'
+  | 'community'
+  | 'display'
+  | 'admin'
+  | 'notfound';
+

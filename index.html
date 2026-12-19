@@ -8,13 +8,53 @@
       name="description"
       content="Official daily prayer timetable, Karachi sunset-based Maghrib timing, Islamic Hijri calendar, Jumu'ah, Eid, and mosque announcements for Masjid-e-Bilal (مسجدِ بلال)."
     />
+    <link rel="canonical" href="https://masjidebilal.vercel.app/" />
+    <meta property="og:site_name" content="Masjid-e-Bilal" />
+    <meta property="og:url" content="https://masjidebilal.vercel.app/" />
     <meta property="og:title" content="Masjid-e-Bilal — مسجدِ بلال | Daily Prayer Timetable" />
     <meta
       property="og:description"
-      content="Official daily prayer timetable, Karachi sunset-based Maghrib timing, Islamic Hijri calendar, Jumu'ah, Eid, and mosque announcements for Masjid-e-Bilal."
+      content="Official daily prayer timetable, Karachi sunset-based Maghrib timing, Hijri calendar, Ramadan schedule, and announcements for Masjid-e-Bilal."
     />
     <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://masjidebilal.vercel.app/pwa-512x512.png?v=20261219" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Masjid-e-Bilal — مسجدِ بلال | Daily Prayer Timetable" />
+    <meta
+      name="twitter:description"
+      content="Daily prayer times, Jumu'ah, Ramadan schedule, Hijri calendar, and mosque announcements for Masjid-e-Bilal."
+    />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Mosque",
+            "name": "Masjid-e-Bilal",
+            "alternateName": "مسجدِ بلال",
+            "url": "https://masjidebilal.vercel.app/",
+            "address": {
+              "@type": "PostalAddress",
+              "addressLocality": "Karachi",
+              "addressCountry": "PK"
+            }
+          },
+          {
+            "@type": "WebApplication",
+            "name": "Masjid-e-Bilal",
+            "url": "https://masjidebilal.vercel.app/",
+            "applicationCategory": "LifestyleApplication",
+            "operatingSystem": "All",
+            "description": "Official daily prayer timetable, Karachi sunset-based Maghrib timing, Hijri calendar, Ramadan timetable, and mosque announcements for Masjid-e-Bilal.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "PKR"
+            }
+          }
+        ]
+      }
+    </script>
     <meta name="theme-color" content="#071A3D" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -23,22 +63,23 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261219" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg?v=20261219" />
     <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png?v=20261219" />
+    <link rel="preload" href="/fonts/UthmanicHafs.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="preload"
       as="style"
-      href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Aref+Ruqaa:wght@400;700&family=Cinzel:wght@600;700&family=Cormorant+Garamond:wght@600;700&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:wght@600;700&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap"
     />
     <link
-      href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Aref+Ruqaa:wght@400;700&family=Cinzel:wght@600;700&family=Cormorant+Garamond:wght@600;700&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:wght@600;700&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap"
       rel="stylesheet"
       media="print"
       onload="this.media='all'"
     />
     <noscript>
       <link
-        href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Aref+Ruqaa:wght@400;700&family=Cinzel:wght@600;700&family=Cormorant+Garamond:wght@600;700&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:wght@600;700&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap"
         rel="stylesheet"
       />
     </noscript>

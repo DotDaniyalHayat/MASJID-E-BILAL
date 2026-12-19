@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: 'QPC Hafs';
+  src: url('/fonts/UthmanicHafs.woff2') format('woff2');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 @layer base {
   :root {
     --color-royal: #1746B5;
@@ -25,6 +33,13 @@
     background: radial-gradient(circle at 50% 0%, #1746B5 0%, #071A3D 55%, #040E22 100%);
     background-attachment: fixed;
     overflow-x: hidden;
+  }
+
+  [lang="ar"] {
+    font-family: 'QPC Hafs', 'Noto Naskh Arabic', serif;
+    letter-spacing: 0;
+    font-feature-settings: 'kern' 1, 'liga' 1, 'calt' 1;
+    font-synthesis-weight: none;
   }
 }
 
@@ -69,14 +84,22 @@
   font-family: 'SF Pro Display', 'Cormorant Garamond', Georgia, serif;
 }
 
-.font-calligraphy {
-  font-family: 'Aref Ruqaa', 'Amiri', 'Noto Naskh Arabic', serif;
-  font-feature-settings: 'kern' 1, 'liga' 1, 'calt' 1;
-}
+@layer components {
+  .font-calligraphy {
+    font-family: 'QPC Hafs', 'Noto Naskh Arabic', serif;
+    letter-spacing: 0;
+    line-height: 1.8;
+    font-feature-settings: 'kern' 1, 'liga' 1, 'calt' 1;
+    font-synthesis-weight: none;
+  }
 
-.font-arabic {
-  font-family: 'Amiri', 'Noto Naskh Arabic', serif;
-  font-feature-settings: 'kern' 1, 'liga' 1, 'calt' 1;
+  .font-arabic {
+    font-family: 'QPC Hafs', 'Noto Naskh Arabic', serif;
+    letter-spacing: 0;
+    line-height: 1.75;
+    font-feature-settings: 'kern' 1, 'liga' 1, 'calt' 1;
+    font-synthesis-weight: none;
+  }
 }
 
 .font-urdu {
@@ -129,4 +152,18 @@
   position: relative;
   z-index: 1;
 }
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+:focus-visible {
+  outline: 2px solid #93C5FD;
+  outline-offset: 2px;
+}
+
 
