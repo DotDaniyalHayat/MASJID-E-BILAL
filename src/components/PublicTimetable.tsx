@@ -239,11 +239,11 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
       {/* Floating iOS Liquid Glass Navigation Header */}
       <header className="sticky top-3 z-40 px-3 sm:px-6 max-w-6xl mx-auto w-full">
         <div
-          className="ios-glass rounded-2xl h-[68px] sm:h-[74px] grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 shadow-2xl"
+          className="relative ios-glass rounded-2xl h-[68px] sm:h-[74px] flex items-center justify-center gap-4 px-4 shadow-2xl"
           dir="ltr"
         >
           {/* LEFT: Mobile Menu Trigger + Desktop Left Navigation */}
-          <div className="justify-self-start flex items-center gap-1.5 min-w-0">
+          <div className="absolute left-4 top-1/2 -translate-y-1/2 z-10 flex items-center gap-1.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
@@ -288,13 +288,18 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
             </nav>
           </div>
 
-          {/* CENTER: Pure Centered MASJID-E-BILAL & Calligraphy Emblem Stack */}
-          <div className="justify-self-center text-center min-w-0 px-1">
-            <h1 className="font-masjid text-[15px] min-[390px]:text-base sm:text-xl md:text-2xl font-bold tracking-[0.14em] text-white whitespace-nowrap leading-none drop-shadow-[0_2px_8px_rgba(255,255,255,0.25)]">
+          {/* CENTER: Flexbox-Centered Official Transparent Logo & Title Stack */}
+          <div className="flex flex-col items-center justify-center text-center min-w-0 pointer-events-none select-none">
+            <img
+              src="/assets/logo-mark.png"
+              alt="Masjid-e-Bilal Official Logo"
+              className="h-6 sm:h-7 w-auto mx-auto object-contain shrink-0 drop-shadow-[0_2px_8px_rgba(96,165,250,0.45)]"
+            />
+            <h1 className="font-masjid text-[12px] min-[390px]:text-[13px] sm:text-base md:text-[17px] font-bold tracking-[0.08em] sm:tracking-[0.14em] text-white whitespace-nowrap leading-none mt-0.5 drop-shadow-[0_2px_8px_rgba(255,255,255,0.25)]">
               MASJID-E-BILAL
             </h1>
             <div
-              className="font-calligraphy text-sm sm:text-lg text-blue-300 leading-tight mt-0.5 whitespace-nowrap"
+              className="font-calligraphy text-[11px] sm:text-sm text-blue-300 leading-none mt-0.5 whitespace-nowrap"
               dir="rtl"
             >
               مسجدِ بلال
@@ -302,7 +307,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
           </div>
 
           {/* RIGHT: Desktop Right Nav + Language Switch + Admin & Utility Controls */}
-          <div className="justify-self-end flex items-center gap-1.5 sm:gap-2 min-w-0">
+          <div className="absolute right-4 top-1/2 -translate-y-1/2 z-10 flex items-center gap-1.5 sm:gap-2 min-w-0">
             <button
               type="button"
               onClick={() => scrollToSection('section-notices')}
@@ -319,7 +324,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
               onClick={onToggleReduceMotion}
               title={reduceMotion ? t.standardMotion : t.reduceMotion}
               aria-label={reduceMotion ? t.standardMotion : t.reduceMotion}
-              className={`hidden lg:flex min-h-[38px] px-2.5 items-center gap-1.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
+              className={`hidden xl:flex min-h-[38px] px-2.5 items-center gap-1.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
                 reduceMotion
                   ? 'border-blue-400 bg-blue-500/20 text-blue-200 shadow-inner'
                   : 'border-white/15 bg-white/5 text-slate-300 hover:text-white hover:bg-white/10'
