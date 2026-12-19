@@ -63,9 +63,9 @@ export default defineConfig(({command, mode}) => {
           ],
         },
         workbox: {
-          cacheId: 'masjid-bilal-v20261219',
+          cacheId: 'masjid-bilal-v20261219b',
           dontCacheBustURLsMatching: /^assets\/.*-[A-Za-z0-9_-]{8}\.(js|css)$/,
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,webp,svg,woff,woff2}'],
           globIgnores: ['**/aistudio/**'],
           ignoreURLParametersMatching: [/^v$/],
           cleanupOutdatedCaches: true,
@@ -74,10 +74,10 @@ export default defineConfig(({command, mode}) => {
           navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [
             {
-              urlPattern: /\/assets\/aistudio\/logo_transparent\.png/i,
+              urlPattern: /\/assets\/logo-watermark\.webp/i,
               handler: 'StaleWhileRevalidate',
               options: {
-                cacheName: 'masjid-logo-watermark-v20261219',
+                cacheName: 'masjid-logo-watermark-v20261219b',
                 expiration: {
                   maxEntries: 4,
                   maxAgeSeconds: 60 * 60 * 24 * 30,
@@ -147,6 +147,11 @@ export default defineConfig(({command, mode}) => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          }
+          // Omit unused raw uploaded source assets (PDF/original 2048px PNGs) from production dist
+          const distAiStudio = path.resolve(distDir, 'assets/aistudio');
+          if (fs.existsSync(distAiStudio)) {
+            fs.rmSync(distAiStudio, {recursive: true, force: true});
           }
         },
       },

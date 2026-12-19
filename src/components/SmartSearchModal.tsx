@@ -164,7 +164,8 @@ export const SmartSearchModal: React.FC<SmartSearchModalProps> = ({
           <Search className="w-5 h-5 text-[#93C5FD] shrink-0" />
           <input
             ref={inputRef}
-            type="text"
+            type="search"
+            aria-label={isUrdu ? 'ویب سائٹ تلاش کریں' : 'Search website'}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={
@@ -172,7 +173,7 @@ export const SmartSearchModal: React.FC<SmartSearchModalProps> = ({
                 ? 'نماز، اعلان، رمضان یا پروگرام تلاش کریں...'
                 : 'Search prayers, announcements, Ramadan, or events...'
             }
-            className="flex-1 bg-transparent text-white text-sm sm:text-base placeholder:text-slate-400 focus:outline-none"
+            className="flex-1 bg-transparent text-white text-sm sm:text-base placeholder:text-blue-200/75 focus:outline-none"
           />
           <button
             type="button"

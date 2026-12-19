@@ -14,10 +14,13 @@ export const NotFoundPage: React.FC<NotFoundPageProps> = ({ onNavigate }) => {
         background: 'radial-gradient(circle at 50% 0%, #1746B5 0%, #071A3D 55%, #040E22 100%)',
       }}
     >
-      <div className="ios-glass rounded-3xl max-w-md w-full p-8 text-center space-y-5">
+      <main className="ios-glass rounded-3xl max-w-md w-full p-8 text-center space-y-5">
         <img
-          src="/assets/logo-mark.png?v=20261219"
+          src="/assets/logo-mark.webp?v=20261219b"
           alt="Masjid-e-Bilal"
+          width={43}
+          height={56}
+          decoding="async"
           className="h-14 w-auto mx-auto object-contain"
         />
         <div className="font-mono-tabular text-5xl font-bold text-[#93C5FD]">404</div>
@@ -43,7 +46,7 @@ export const NotFoundPage: React.FC<NotFoundPageProps> = ({ onNavigate }) => {
             About &amp; Contact
           </button>
         </div>
-      </div>
+      </main>
     </div>
   );
 };

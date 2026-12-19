@@ -85,8 +85,11 @@ export const DigitalDisplay: React.FC<DigitalDisplayProps> = ({ data, onExit, on
       <header className="flex items-center justify-between gap-4 border-b border-[#93C5FD]/25 pb-4">
         <div className="flex items-center gap-4">
           <img
-            src="/assets/logo-mark.png?v=20261219"
+            src="/assets/logo-mark.webp?v=20261219b"
             alt="Masjid-e-Bilal"
+            width={50}
+            height={64}
+            decoding="async"
             className="h-14 sm:h-16 w-auto object-contain"
           />
           <div>

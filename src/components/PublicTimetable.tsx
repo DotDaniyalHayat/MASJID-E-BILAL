@@ -267,10 +267,15 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
       }`}
       style={{
         background: 'radial-gradient(circle at 50% 0%, #172852 0%, #0b1329 60%, #050814 100%)',
-        backgroundAttachment: 'fixed',
       }}
       dir={isUrdu ? 'rtl' : 'ltr'}
     >
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-[#2563EB] focus:text-white focus:text-sm focus:font-semibold focus:shadow-lg"
+      >
+        {isUrdu ? 'مرکزی مواد پر جائیں' : 'Skip to main content'}
+      </a>
       {/* Floating iOS Liquid Glass Navigation Header */}
       <header className="sticky top-3 z-40 px-3 sm:px-6 max-w-6xl mx-auto w-full">
         <div
@@ -326,8 +331,12 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
           {/* CENTER: Flexbox-Centered Official Transparent Logo & Title Stack */}
           <div className="flex flex-col items-center justify-center text-center min-w-0 pointer-events-none select-none">
             <img
-              src="/assets/logo-mark.png?v=20261219"
+              src="/assets/logo-mark.webp?v=20261219b"
               alt="Masjid-e-Bilal Official Logo"
+              width={22}
+              height={28}
+              decoding="async"
+              fetchPriority="high"
               className="h-6 sm:h-7 w-auto mx-auto object-contain shrink-0 drop-shadow-[0_2px_8px_rgba(96,165,250,0.45)]"
             />
             <h1 className="font-masjid text-[12px] min-[390px]:text-[13px] sm:text-base md:text-[17px] font-bold tracking-[0.08em] sm:tracking-[0.14em] text-white whitespace-nowrap leading-none mt-0.5 drop-shadow-[0_2px_8px_rgba(255,255,255,0.25)]">
@@ -538,7 +547,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
       </header>
 
       {/* Main Content Container */}
-      <main className="max-w-5xl w-full mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-8 flex-1 space-y-5">
+      <main id="main-content" className="max-w-5xl w-full mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-8 flex-1 space-y-5">
         {/* Compact Platform Quick Navigation Bar */}
         {onNavigate && (
           <nav aria-label="Platform sections" className="relative">

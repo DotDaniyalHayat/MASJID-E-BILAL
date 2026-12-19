@@ -30,9 +30,17 @@
   body {
     margin: 0;
     min-height: 100dvh;
-    background: radial-gradient(circle at 50% 0%, #1746B5 0%, #071A3D 55%, #040E22 100%);
-    background-attachment: fixed;
+    background-color: #050814;
     overflow-x: hidden;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(circle at 50% 0%, #1746B5 0%, #071A3D 55%, #040E22 100%);
   }
 
   [lang="ar"] {
@@ -135,7 +143,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background-image: url('/assets/aistudio/logo_transparent.png?v=20261219');
+  background-image: url('/assets/logo-watermark.webp?v=20261219b');
   background-repeat: repeat;
   background-size: 180px 180px;
   opacity: 0.03;

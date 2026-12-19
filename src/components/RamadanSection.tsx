@@ -67,7 +67,7 @@ export const RamadanSection: React.FC<RamadanSectionProps> = ({
   );
 
   return (
-    <section className="max-w-5xl mx-auto w-full px-3 sm:px-6 pb-16 space-y-5">
+    <main className="max-w-5xl mx-auto w-full px-3 sm:px-6 pb-16 space-y-5">
       <div className="ios-glass rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <button
@@ -79,9 +79,9 @@ export const RamadanSection: React.FC<RamadanSectionProps> = ({
             <span>{isUrdu ? 'واپس' : 'Home'}</span>
           </button>
           <div>
-            <h2 className={`text-lg sm:text-xl font-bold text-white ${isUrdu ? 'font-urdu' : 'font-display'}`}>
+            <h1 className={`text-lg sm:text-xl font-bold text-white ${isUrdu ? 'font-urdu' : 'font-display'}`}>
               {isUrdu ? `رمضان المبارک ${settings.year_hijri || ''} ھ` : `Ramadan ${settings.year_hijri || ''} AH`}
-            </h2>
+            </h1>
             <p className="text-xs text-[#93C5FD]">
               {isUrdu ? 'سحری، افطار، تراویح اور ختمِ قرآن کا مقامی نظام الاوقات' : 'Official Local Sehri, Iftar, Taraweeh & Khatam Schedule'}
             </p>
@@ -128,9 +128,9 @@ export const RamadanSection: React.FC<RamadanSectionProps> = ({
       ) : (
         <div className="ios-glass rounded-3xl p-6 text-center space-y-2">
           <Moon className="w-8 h-8 text-[#93C5FD] mx-auto" />
-          <h3 className={`text-base sm:text-lg font-bold text-white ${isUrdu ? 'font-urdu' : 'font-display'}`}>
+          <h2 className={`text-base sm:text-lg font-bold text-white ${isUrdu ? 'font-urdu' : 'font-display'}`}>
             {isUrdu ? 'مقامی رمضان کیلنڈر ابھی شامل نہیں کیا گیا' : 'Official Ramadan Timetable Awaiting Configuration'}
-          </h3>
+          </h2>
           <p className="text-xs sm:text-sm text-[#BFDBFE] max-w-xl mx-auto">
             {isUrdu
               ? 'مسجد انتظامیہ چاند نظر آنے کے بعد مقامی سحری و افطار کے اوقات ایڈمن پینل سے شائع کرے گی۔'
@@ -149,9 +149,9 @@ export const RamadanSection: React.FC<RamadanSectionProps> = ({
           {(settings.taraweeh_time || settings.taraweeh_note_en || settings.taraweeh_note_ur) && (
             <div className="ios-glass-card rounded-2xl p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold uppercase tracking-wider text-[#93C5FD]">
+                <h2 className="text-sm font-bold uppercase tracking-wider text-[#93C5FD]">
                   {isUrdu ? 'نمازِ تراویح' : 'Taraweeh Schedule'}
-                </h3>
+                </h2>
                 {settings.taraweeh_time && (
                   <button
                     type="button"
@@ -186,9 +186,9 @@ export const RamadanSection: React.FC<RamadanSectionProps> = ({
 
           {(settings.khatam_date || settings.khatam_note_en || settings.khatam_note_ur) && (
             <div className="ios-glass-card rounded-2xl p-5 space-y-2">
-              <h3 className="text-sm font-bold uppercase tracking-wider text-[#93C5FD]">
+              <h2 className="text-sm font-bold uppercase tracking-wider text-[#93C5FD]">
                 {isUrdu ? 'ختمِ قرآن' : 'Khatam-ul-Quran'}
-              </h3>
+              </h2>
               {settings.khatam_date && (
                 <div className="text-lg font-bold text-white flex items-center gap-2">
                   <Calendar className="w-4 h-4 text-[#60A5FA]" />
@@ -205,9 +205,9 @@ export const RamadanSection: React.FC<RamadanSectionProps> = ({
 
           {(settings.laylat_qadr_note_en || settings.laylat_qadr_note_ur) && (
             <div className="ios-glass-card rounded-2xl p-5 space-y-2">
-              <h3 className="text-sm font-bold uppercase tracking-wider text-[#93C5FD]">
+              <h2 className="text-sm font-bold uppercase tracking-wider text-[#93C5FD]">
                 {isUrdu ? 'لیلۃ القدر' : 'Laylat-ul-Qadr'}
-              </h3>
+              </h2>
               <p className={`text-sm text-[#DBEAFE] ${isUrdu ? 'font-urdu' : ''}`}>
                 {isUrdu ? settings.laylat_qadr_note_ur || settings.laylat_qadr_note_en : settings.laylat_qadr_note_en}
               </p>
@@ -216,9 +216,9 @@ export const RamadanSection: React.FC<RamadanSectionProps> = ({
 
           {(settings.eid_note_en || settings.eid_note_ur) && (
             <div className="ios-glass-card rounded-2xl p-5 space-y-2">
-              <h3 className="text-sm font-bold uppercase tracking-wider text-[#93C5FD]">
+              <h2 className="text-sm font-bold uppercase tracking-wider text-[#93C5FD]">
                 {isUrdu ? 'عید الفطر اعلان' : 'Eid-ul-Fitr Announcement'}
-              </h3>
+              </h2>
               <p className={`text-sm text-[#DBEAFE] ${isUrdu ? 'font-urdu' : ''}`}>
                 {isUrdu ? settings.eid_note_ur || settings.eid_note_en : settings.eid_note_en}
               </p>
@@ -231,9 +231,9 @@ export const RamadanSection: React.FC<RamadanSectionProps> = ({
       {calendar.length > 0 && (
         <div className="ios-glass rounded-2xl overflow-hidden">
           <div className="px-5 py-4 border-b border-white/10">
-            <h3 className="font-display text-base font-bold text-white">
+            <h2 className="font-display text-base font-bold text-white">
               {isUrdu ? '۳۰ روزہ رمضان کیلنڈر' : 'Official Ramadan Calendar'}
-            </h3>
+            </h2>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
@@ -277,9 +277,9 @@ export const RamadanSection: React.FC<RamadanSectionProps> = ({
       {/* Ramadan Announcements */}
       {ramadanNotices.length > 0 && (
         <div className="ios-glass rounded-2xl p-5 space-y-3">
-          <h3 className="font-display text-base font-bold text-white">
+          <h2 className="font-display text-base font-bold text-white">
             {isUrdu ? 'رمضان کے اعلانات' : 'Ramadan Announcements'}
-          </h3>
+          </h2>
           <div className="space-y-2.5">
             {ramadanNotices.map((n) => (
               <div key={n.id} className="rounded-xl bg-white/5 border border-white/10 p-4 space-y-1">
@@ -294,6 +294,6 @@ export const RamadanSection: React.FC<RamadanSectionProps> = ({
           </div>
         </div>
       )}
-    </section>
+    </main>
   );
 };

@@ -181,6 +181,62 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    const metaByRoute: Record<AppRoute, { title: string; path: string; robots: string }> = {
+      home: {
+        title: 'Masjid-e-Bilal — مسجدِ بلال | Daily Prayer Timetable',
+        path: '/',
+        robots: 'index, follow',
+      },
+      ramadan: {
+        title: 'Ramadan Timetable — Masjid-e-Bilal',
+        path: '/ramadan',
+        robots: 'index, follow',
+      },
+      community: {
+        title: 'About, Events & Contact — Masjid-e-Bilal',
+        path: '/community',
+        robots: 'index, follow',
+      },
+      display: {
+        title: 'Digital TV Display — Masjid-e-Bilal',
+        path: '/display',
+        robots: 'noindex, follow',
+      },
+      admin: {
+        title: 'Admin Panel — Masjid-e-Bilal',
+        path: '/admin',
+        robots: 'noindex, nofollow',
+      },
+      notfound: {
+        title: 'Page Not Found — Masjid-e-Bilal',
+        path: window.location.pathname,
+        robots: 'noindex, nofollow',
+      },
+    };
+    const meta = metaByRoute[route];
+    document.title = meta.title;
+
+    let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.rel = 'canonical';
+      document.head.appendChild(canonical);
+    }
+    const base = window.location.origin.includes('vercel.app')
+      ? 'https://masjidebilal.vercel.app'
+      : window.location.origin;
+    canonical.href = `${base}${meta.path}`;
+
+    let robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    if (!robots) {
+      robots = document.createElement('meta');
+      robots.name = 'robots';
+      document.head.appendChild(robots);
+    }
+    robots.content = meta.robots;
+  }, [route]);
+
   const fetchTimetable = useCallback((forceFresh = false) => {
     if (inFlightRef.current && !forceFresh) {
       return inFlightRef.current;
@@ -306,7 +362,6 @@ export default function App() {
 
   const shellBg = {
     background: 'radial-gradient(circle at 50% 0%, #172852 0%, #0b1329 60%, #050814 100%)',
-    backgroundAttachment: 'fixed',
   };
 
   return (

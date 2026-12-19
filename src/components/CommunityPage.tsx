@@ -82,7 +82,7 @@ export const CommunityPage: React.FC<CommunityPageProps> = ({
     : '';
 
   return (
-    <section className="max-w-5xl mx-auto w-full px-3 sm:px-6 pb-16 space-y-5">
+    <main className="max-w-5xl mx-auto w-full px-3 sm:px-6 pb-16 space-y-5">
       <div className="ios-glass rounded-2xl p-4 sm:p-5 flex items-center gap-3">
         <button
           type="button"
@@ -93,18 +93,18 @@ export const CommunityPage: React.FC<CommunityPageProps> = ({
           <span>{isUrdu ? 'واپس' : 'Home'}</span>
         </button>
         <div>
-          <h2 className={`text-lg sm:text-xl font-bold text-white ${isUrdu ? 'font-urdu' : 'font-display'}`}>
+          <h1 className={`text-lg sm:text-xl font-bold text-white ${isUrdu ? 'font-urdu' : 'font-display'}`}>
             {isUrdu ? 'مسجد کا تعارف، پروگرام اور رابطہ' : 'About, Events & Contact'}
-          </h2>
+          </h1>
           <p className="text-xs text-[#93C5FD]">Masjid-e-Bilal · Karachi, Pakistan</p>
         </div>
       </div>
 
       {/* About Mosque */}
       <div className="ios-glass rounded-3xl p-5 sm:p-7 space-y-4">
-        <h3 className={`text-lg font-bold text-white ${isUrdu ? 'font-urdu' : 'font-display'}`}>
+        <h2 className={`text-lg font-bold text-white ${isUrdu ? 'font-urdu' : 'font-display'}`}>
           {isUrdu ? 'مسجدِ بلال کا تعارف' : 'About Masjid-e-Bilal'}
-        </h3>
+        </h2>
         {!hasAbout ? (
           <p className="text-sm text-[#BFDBFE]">
             {isUrdu
@@ -120,9 +120,9 @@ export const CommunityPage: React.FC<CommunityPageProps> = ({
             )}
             {(isUrdu ? mosqueInfo.history_ur || mosqueInfo.history_en : mosqueInfo.history_en) && (
               <div className="pt-2 border-t border-white/10 space-y-1">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[#93C5FD]">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#93C5FD]">
                   {isUrdu ? 'تاریخ' : 'History'}
-                </h4>
+                </h3>
                 <p className="text-sm text-[#DBEAFE]">
                   {isUrdu ? mosqueInfo.history_ur || mosqueInfo.history_en : mosqueInfo.history_en}
                 </p>
@@ -130,9 +130,9 @@ export const CommunityPage: React.FC<CommunityPageProps> = ({
             )}
             {facilities.length > 0 && (
               <div className="pt-2 border-t border-white/10 space-y-2">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[#93C5FD]">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#93C5FD]">
                   {isUrdu ? 'سہولیات' : 'Confirmed Facilities'}
-                </h4>
+                </h3>
                 <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-white">
                   {facilities.map((f, i) => (
                     <li key={i} className="flex items-center gap-2 rounded-xl bg-white/5 border border-white/10 px-3 py-2">
@@ -169,9 +169,9 @@ export const CommunityPage: React.FC<CommunityPageProps> = ({
       <div className="ios-glass rounded-3xl p-5 sm:p-7 space-y-4">
         <div className="flex items-center gap-2">
           <CalendarDays className="w-5 h-5 text-[#60A5FA]" />
-          <h3 className={`text-lg font-bold text-white ${isUrdu ? 'font-urdu' : 'font-display'}`}>
+          <h2 className={`text-lg font-bold text-white ${isUrdu ? 'font-urdu' : 'font-display'}`}>
             {isUrdu ? 'پروگرام اور دینی کلاسز' : 'Events & Islamic Classes'}
-          </h3>
+          </h2>
         </div>
         {events.length === 0 ? (
           <p className="text-sm text-[#BFDBFE]">
@@ -209,9 +209,9 @@ export const CommunityPage: React.FC<CommunityPageProps> = ({
       {/* Contact Info & Working Form */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div className="ios-glass rounded-3xl p-5 sm:p-7 space-y-4">
-          <h3 className={`text-lg font-bold text-white ${isUrdu ? 'font-urdu' : 'font-display'}`}>
+          <h2 className={`text-lg font-bold text-white ${isUrdu ? 'font-urdu' : 'font-display'}`}>
             {isUrdu ? 'رابطہ کی معلومات' : 'Contact Information'}
-          </h3>
+          </h2>
           {!hasContactDetails ? (
             <p className="text-sm text-[#BFDBFE]">
               {isUrdu
@@ -271,9 +271,9 @@ export const CommunityPage: React.FC<CommunityPageProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="ios-glass rounded-3xl p-5 sm:p-7 space-y-3.5">
-          <h3 className={`text-lg font-bold text-white ${isUrdu ? 'font-urdu' : 'font-display'}`}>
+          <h2 className={`text-lg font-bold text-white ${isUrdu ? 'font-urdu' : 'font-display'}`}>
             {isUrdu ? 'پیغام بھیجیں' : 'Send a Message'}
-          </h3>
+          </h2>
           {submitted && (
             <div className="rounded-xl bg-[#2563EB]/25 border border-[#60A5FA]/50 px-4 py-3 text-xs text-white">
               {isUrdu ? 'آپ کا پیغام مسجد انتظامیہ کو موصول ہو گیا ہے۔' : 'Your message has been sent to Masjid-e-Bilal administration.'}
@@ -284,44 +284,71 @@ export const CommunityPage: React.FC<CommunityPageProps> = ({
               {formError}
             </div>
           )}
+          <label htmlFor="contact-name" className="sr-only">
+            {isUrdu ? 'آپ کا نام' : 'Your Name'}
+          </label>
           <input
+            id="contact-name"
             type="text"
             required
+            autoComplete="name"
             value={senderName}
             onChange={(e) => setSenderName(e.target.value)}
             placeholder={isUrdu ? 'آپ کا نام *' : 'Your Name *'}
-            className="w-full min-h-[42px] px-3.5 rounded-xl bg-black/25 border border-white/15 text-sm text-white placeholder:text-slate-400"
+            className="w-full min-h-[42px] px-3.5 rounded-xl bg-black/25 border border-white/15 text-sm text-white placeholder:text-blue-200/75"
           />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input
-              type="email"
-              value={senderEmail}
-              onChange={(e) => setSenderEmail(e.target.value)}
-              placeholder={isUrdu ? 'ای میل (اختیاری)' : 'Email (optional)'}
-              className="w-full min-h-[42px] px-3.5 rounded-xl bg-black/25 border border-white/15 text-sm text-white placeholder:text-slate-400"
-            />
-            <input
-              type="tel"
-              value={senderPhone}
-              onChange={(e) => setSenderPhone(e.target.value)}
-              placeholder={isUrdu ? 'فون (اختیاری)' : 'Phone (optional)'}
-              className="w-full min-h-[42px] px-3.5 rounded-xl bg-black/25 border border-white/15 text-sm text-white placeholder:text-slate-400"
-            />
+            <div>
+              <label htmlFor="contact-email" className="sr-only">
+                {isUrdu ? 'ای میل' : 'Email'}
+              </label>
+              <input
+                id="contact-email"
+                type="email"
+                autoComplete="email"
+                value={senderEmail}
+                onChange={(e) => setSenderEmail(e.target.value)}
+                placeholder={isUrdu ? 'ای میل (اختیاری)' : 'Email (optional)'}
+                className="w-full min-h-[42px] px-3.5 rounded-xl bg-black/25 border border-white/15 text-sm text-white placeholder:text-blue-200/75"
+              />
+            </div>
+            <div>
+              <label htmlFor="contact-phone" className="sr-only">
+                {isUrdu ? 'فون' : 'Phone'}
+              </label>
+              <input
+                id="contact-phone"
+                type="tel"
+                autoComplete="tel"
+                value={senderPhone}
+                onChange={(e) => setSenderPhone(e.target.value)}
+                placeholder={isUrdu ? 'فون (اختیاری)' : 'Phone (optional)'}
+                className="w-full min-h-[42px] px-3.5 rounded-xl bg-black/25 border border-white/15 text-sm text-white placeholder:text-blue-200/75"
+              />
+            </div>
           </div>
+          <label htmlFor="contact-subject" className="sr-only">
+            {isUrdu ? 'موضوع' : 'Subject'}
+          </label>
           <input
+            id="contact-subject"
             type="text"
             value={subject}
             onChange={(e) => setSubject(e.target.value)}
             placeholder={isUrdu ? 'موضوع' : 'Subject'}
-            className="w-full min-h-[42px] px-3.5 rounded-xl bg-black/25 border border-white/15 text-sm text-white placeholder:text-slate-400"
+            className="w-full min-h-[42px] px-3.5 rounded-xl bg-black/25 border border-white/15 text-sm text-white placeholder:text-blue-200/75"
           />
+          <label htmlFor="contact-message" className="sr-only">
+            {isUrdu ? 'پیغام' : 'Message'}
+          </label>
           <textarea
+            id="contact-message"
             rows={3}
             required
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder={isUrdu ? 'اپنا پیغام لکھیں *' : 'Write your message *'}
-            className="w-full p-3.5 rounded-xl bg-black/25 border border-white/15 text-sm text-white placeholder:text-slate-400"
+            className="w-full p-3.5 rounded-xl bg-black/25 border border-white/15 text-sm text-white placeholder:text-blue-200/75"
           />
           <button
             type="submit"
@@ -333,6 +360,6 @@ export const CommunityPage: React.FC<CommunityPageProps> = ({
           </button>
         </form>
       </div>
-    </section>
+    </main>
   );
 };

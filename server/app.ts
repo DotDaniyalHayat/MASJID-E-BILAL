@@ -71,9 +71,14 @@ function mapExtendedCategory(rawCat: string): { base: string; extended: string }
 
 export function createApiApp(): express.Express {
   const app = express();
+  app.disable('x-powered-by');
   app.use(express.json({ limit: '1mb' }));
 
   app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+
     const reqOrigin = typeof req.headers.origin === 'string' ? req.headers.origin : '';
     const publicAppUrl = getPublicAppUrl();
 
