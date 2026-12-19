@@ -9,9 +9,9 @@ export const MosqueEmblem: React.FC<MosqueEmblemProps> = ({
   className = 'w-11 h-11',
 }) => {
   return (
-    <div className={`${className} rounded-2xl ios-glass-card flex items-center justify-center p-1.5 overflow-hidden shadow-md border border-blue-300/30`}>
+    <div className={`${className} rounded-2xl ios-glass-card flex items-center justify-center p-1 overflow-hidden shadow-md border border-blue-300/30`}>
       <img
-        src="/assets/aistudio/logo_transparent.png"
+        src="/assets/logo-mark.png"
         alt="Masjid-e-Bilal Official Logo"
         className="w-full h-full object-contain filter drop-shadow-[0_2px_8px_rgba(37,99,235,0.4)]"
       />
