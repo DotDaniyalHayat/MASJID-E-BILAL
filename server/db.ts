@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import type { DatabaseSync as NodeDatabaseSync } from 'node:sqlite';
-import { PDF_ANNUAL_SCHEDULE } from './pdfSchedule.ts';
+import { OFFICIAL_SCHEDULE_VERSION, PDF_ANNUAL_SCHEDULE } from './pdfSchedule.ts';
 
 type DatabaseSync = NodeDatabaseSync;
 
@@ -76,6 +76,35 @@ export function getDb(): DatabaseSync {
       is_default_pdf INTEGER NOT NULL DEFAULT 1,
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
       UNIQUE(month, day)
+    );
+
+    CREATE TABLE IF NOT EXISTS prayer_schedule_backups (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      label TEXT NOT NULL DEFAULT '',
+      reason TEXT NOT NULL DEFAULT 'manual',
+      created_by TEXT NOT NULL DEFAULT 'admin',
+      row_count INTEGER NOT NULL DEFAULT 0,
+      snapshot_json TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS prayer_schedule_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      admin_username TEXT NOT NULL DEFAULT 'admin',
+      action TEXT NOT NULL,
+      effective_date TEXT NOT NULL DEFAULT '',
+      month INTEGER,
+      day INTEGER,
+      prayer TEXT NOT NULL DEFAULT 'schedule',
+      old_value TEXT,
+      new_value TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS app_metadata (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
     CREATE TABLE IF NOT EXISTS prayer_overrides (
@@ -344,8 +373,22 @@ function seedInitialData(db: DatabaseSync): void {
   }
 
   const scheduleCount = db.prepare(`SELECT COUNT(*) AS count FROM prayer_schedule`).get() as { count: number };
-  if (scheduleCount.count === 0) {
-    restorePdfSchedule(db);
+  const storedVersionRow = db
+    .prepare(`SELECT value FROM app_metadata WHERE key = 'official_schedule_version'`)
+    .get() as { value: string } | undefined;
+  if (scheduleCount.count === 0 || storedVersionRow?.value !== OFFICIAL_SCHEDULE_VERSION) {
+    restorePdfSchedule(
+      db,
+      scheduleCount.count === 0 ? 'system' : 'system-migration',
+      scheduleCount.count === 0
+        ? `Initial seed (${OFFICIAL_SCHEDULE_VERSION})`
+        : `Auto-backup before migrating to official schedule ${OFFICIAL_SCHEDULE_VERSION}`,
+    );
+    db.prepare(
+      `INSERT INTO app_metadata (key, value, updated_at)
+       VALUES ('official_schedule_version', ?, datetime('now'))
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`,
+    ).run(OFFICIAL_SCHEDULE_VERSION);
   }
 
   const envUsername = process.env.ADMIN_INITIAL_USERNAME?.trim();
@@ -379,17 +422,133 @@ function seedInitialData(db: DatabaseSync): void {
   }
 }
 
-export function restorePdfSchedule(db: DatabaseSync): void {
+export function createScheduleBackup(
+  db: DatabaseSync,
+  label: string,
+  reason: string,
+  createdBy = 'admin',
+): number {
+  const currentRows = db
+    .prepare(
+      `SELECT month, day, fajr, asr, isha, is_default_pdf
+       FROM prayer_schedule
+       ORDER BY month ASC, day ASC`,
+    )
+    .all();
+  const result = db
+    .prepare(
+      `INSERT INTO prayer_schedule_backups (label, reason, created_by, row_count, snapshot_json)
+       VALUES (?, ?, ?, ?, ?)`,
+    )
+    .run(
+      String(label || '').trim().slice(0, 140) || `Backup (${reason})`,
+      String(reason || 'manual').slice(0, 60),
+      String(createdBy || 'admin').slice(0, 80),
+      currentRows.length,
+      JSON.stringify(currentRows),
+    );
+  return Number(result.lastInsertRowid);
+}
+
+export function logScheduleHistory(
+  db: DatabaseSync,
+  entry: {
+    adminUsername: string;
+    action: string;
+    effectiveDate: string;
+    month?: number | null;
+    day?: number | null;
+    prayer: string;
+    oldValue?: string | null;
+    newValue?: string | null;
+  },
+): void {
+  try {
+    db.prepare(
+      `INSERT INTO prayer_schedule_history (
+         admin_username, action, effective_date, month, day, prayer, old_value, new_value
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      String(entry.adminUsername || 'admin').slice(0, 80),
+      String(entry.action || 'update').slice(0, 40),
+      String(entry.effectiveDate || '').slice(0, 40),
+      entry.month ?? null,
+      entry.day ?? null,
+      String(entry.prayer || 'schedule').slice(0, 24),
+      entry.oldValue ?? null,
+      entry.newValue ?? null,
+    );
+  } catch {
+    // Never abort the primary schedule write if history logging fails
+  }
+}
+
+export function touchScheduleUpdatedAt(db: DatabaseSync): void {
+  db.prepare(
+    `INSERT INTO app_metadata (key, value, updated_at)
+     VALUES ('schedule_updated_at', datetime('now'), datetime('now'))
+     ON CONFLICT(key) DO UPDATE SET value = datetime('now'), updated_at = datetime('now')`,
+  ).run();
+}
+
+export function getScheduleMeta(db: DatabaseSync): {
+  version: string;
+  updatedAt: string;
+  rowCount: number;
+} {
+  const countRow = db
+    .prepare(`SELECT COUNT(*) AS count, MAX(updated_at) AS max_updated FROM prayer_schedule`)
+    .get() as { count: number; max_updated: string | null };
+  const metaUpdated = db
+    .prepare(`SELECT value FROM app_metadata WHERE key = 'schedule_updated_at'`)
+    .get() as { value: string } | undefined;
+  const metaVersion = db
+    .prepare(`SELECT value FROM app_metadata WHERE key = 'official_schedule_version'`)
+    .get() as { value: string } | undefined;
+  const updatedAt = metaUpdated?.value || countRow.max_updated || new Date().toISOString();
+  return {
+    version: `${metaVersion?.value || OFFICIAL_SCHEDULE_VERSION}:${updatedAt}:${countRow.count}`,
+    updatedAt,
+    rowCount: countRow.count,
+  };
+}
+
+export function restorePdfSchedule(
+  db: DatabaseSync,
+  adminUsername = 'system',
+  backupLabel = 'Auto-backup before restoring official PDF schedule',
+): number | null {
+  const existingCount = (
+    db.prepare(`SELECT COUNT(*) AS count FROM prayer_schedule`).get() as { count: number }
+  ).count;
+
+  let backupId: number | null = null;
   db.exec('BEGIN');
   try {
+    if (existingCount > 0) {
+      backupId = createScheduleBackup(db, backupLabel, 'before_restore_pdf', adminUsername);
+    }
     db.prepare(`DELETE FROM prayer_schedule`).run();
     const insert = db.prepare(
-      `INSERT INTO prayer_schedule (month, day, fajr, asr, isha, is_default_pdf) VALUES (?, ?, ?, ?, ?, 1)`,
+      `INSERT INTO prayer_schedule (month, day, fajr, asr, isha, is_default_pdf, updated_at)
+       VALUES (?, ?, ?, ?, ?, 1, datetime('now'))`,
     );
     for (const row of PDF_ANNUAL_SCHEDULE) {
       insert.run(row.month, row.day, row.fajr, row.asr, row.isha);
     }
+    touchScheduleUpdatedAt(db);
+    if (existingCount > 0) {
+      logScheduleHistory(db, {
+        adminUsername,
+        action: 'restore_pdf',
+        effectiveDate: `All ${PDF_ANNUAL_SCHEDULE.length} official dates`,
+        prayer: 'schedule',
+        oldValue: `${existingCount} rows (backup #${backupId})`,
+        newValue: `${PDF_ANNUAL_SCHEDULE.length} official rows (${OFFICIAL_SCHEDULE_VERSION})`,
+      });
+    }
     db.exec('COMMIT');
+    return backupId;
   } catch (err) {
     db.exec('ROLLBACK');
     throw err;

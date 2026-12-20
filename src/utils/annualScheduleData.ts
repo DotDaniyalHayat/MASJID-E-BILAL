@@ -19,15 +19,18 @@ export interface ResolvedAnnualTimings {
   };
 }
 
-// Exact canonical annual timetable from Namaz Timings.pdf (Pages 1-3)
+export const OFFICIAL_SCHEDULE_VERSION = '2026-12-20-v2';
+
+// Authoritative 50-row annual timetable for Masjid-e-Bilal (Fajr, Asr & Isha)
+// A null value (displayed as —) means NO CHANGE: carry forward the previously active time.
 export const PDF_ANNUAL_SCHEDULE: ReadonlyArray<Omit<ScheduleRow, 'id' | 'is_default_pdf'>> = [
   { month: 1, day: 1, fajr: '06:40', asr: '16:45', isha: '19:45' },
   { month: 1, day: 10, fajr: null, asr: '17:00', isha: null },
   { month: 1, day: 22, fajr: null, asr: null, isha: '20:00' },
   { month: 2, day: 1, fajr: null, asr: '17:15', isha: null },
   { month: 2, day: 7, fajr: '06:35', asr: null, isha: null },
-  { month: 2, day: 15, fajr: '06:30', asr: null, isha: null },
-  { month: 2, day: 22, fajr: '06:25', asr: null, isha: '20:15' },
+  { month: 2, day: 15, fajr: '06:30', asr: null, isha: '20:15' },
+  { month: 2, day: 22, fajr: '06:25', asr: null, isha: null },
   { month: 2, day: 28, fajr: '06:20', asr: null, isha: null },
   { month: 3, day: 4, fajr: '06:15', asr: '17:30', isha: null },
   { month: 3, day: 9, fajr: '06:10', asr: null, isha: null },
@@ -63,15 +66,29 @@ export const PDF_ANNUAL_SCHEDULE: ReadonlyArray<Omit<ScheduleRow, 'id' | 'is_def
   { month: 10, day: 11, fajr: null, asr: null, isha: '19:45' },
   { month: 10, day: 16, fajr: '05:55', asr: '16:45', isha: null },
   { month: 10, day: 26, fajr: '06:00', asr: null, isha: null },
-  { month: 10, day: 31, fajr: null, asr: null, isha: '19:30' },
-  { month: 11, day: 2, fajr: '06:05', asr: null, isha: null },
-  { month: 11, day: 10, fajr: '06:10', asr: null, isha: null },
-  { month: 11, day: 17, fajr: '06:15', asr: '16:30', isha: null },
-  { month: 11, day: 28, fajr: '06:20', asr: null, isha: null },
-  { month: 12, day: 8, fajr: '06:30', asr: null, isha: null },
+  { month: 11, day: 3, fajr: '06:05', asr: null, isha: null },
+  { month: 11, day: 11, fajr: '06:10', asr: null, isha: null },
+  { month: 11, day: 15, fajr: null, asr: null, isha: '19:30' },
+  { month: 11, day: 18, fajr: '06:15', asr: '16:30', isha: null },
+  { month: 11, day: 25, fajr: '06:20', asr: null, isha: null },
+  { month: 12, day: 9, fajr: '06:30', asr: null, isha: null },
   { month: 12, day: 16, fajr: null, asr: '16:45', isha: null },
   { month: 12, day: 26, fajr: '06:40', asr: null, isha: '19:45' },
 ];
+
+export interface NextTimingChange {
+  month: number;
+  day: number;
+  wrapsToNextYear: boolean;
+  daysUntil: number;
+  changes: Array<{ prayer: 'fajr' | 'asr' | 'isha'; time24: string }>;
+}
+
+export interface ScheduleRowStatus {
+  kind: 'active' | 'upcoming' | 'past';
+  activePrayers: Array<'fajr' | 'asr' | 'isha'>;
+  isNext: boolean;
+}
 
 export function formatTime24To12(time24: string): string {
   const match = /^(\d{1,2}):(\d{2})$/.exec(time24.trim());
@@ -142,5 +159,94 @@ export function resolveAnnualTimingsForDate(
       asr: { month: asr.month, day: asr.day },
       isha: { month: isha.month, day: isha.day },
     },
+  };
+}
+
+export function computeDaysUntilMonthDay(
+  fromYear: number,
+  fromMonth: number,
+  fromDay: number,
+  toMonth: number,
+  toDay: number,
+): { daysUntil: number; wrapsToNextYear: boolean } {
+  const fromUtc = Date.UTC(fromYear, fromMonth - 1, fromDay);
+  const fromKey = fromMonth * 100 + fromDay;
+  const toKey = toMonth * 100 + toDay;
+  const targetYear = toKey > fromKey ? fromYear : fromYear + 1;
+  // Handle Feb 29 target on non-leap years gracefully
+  let targetUtc = Date.UTC(targetYear, toMonth - 1, toDay);
+  if (toMonth === 2 && toDay === 29) {
+    const check = new Date(targetUtc);
+    if (check.getUTCMonth() !== 1) {
+      targetUtc = Date.UTC(targetYear, 2, 1);
+    }
+  }
+  const daysUntil = Math.max(0, Math.round((targetUtc - fromUtc) / 86400000));
+  return { daysUntil, wrapsToNextYear: targetYear > fromYear };
+}
+
+export function getNextTimingChange(
+  rows: ReadonlyArray<ScheduleRow>,
+  year: number,
+  month: number,
+  day: number,
+): NextTimingChange | null {
+  const sorted = [...rows]
+    .filter((r) => Boolean(r.fajr || r.asr || r.isha))
+    .sort((a, b) => a.month * 100 + a.day - (b.month * 100 + b.day));
+  if (sorted.length === 0) return null;
+
+  const targetKey = month * 100 + day;
+  const nextRow = sorted.find((r) => r.month * 100 + r.day > targetKey) || sorted[0];
+  const { daysUntil, wrapsToNextYear } = computeDaysUntilMonthDay(
+    year,
+    month,
+    day,
+    nextRow.month,
+    nextRow.day,
+  );
+
+  const changes: Array<{ prayer: 'fajr' | 'asr' | 'isha'; time24: string }> = [];
+  if (nextRow.fajr) changes.push({ prayer: 'fajr', time24: nextRow.fajr });
+  if (nextRow.asr) changes.push({ prayer: 'asr', time24: nextRow.asr });
+  if (nextRow.isha) changes.push({ prayer: 'isha', time24: nextRow.isha });
+
+  return {
+    month: nextRow.month,
+    day: nextRow.day,
+    wrapsToNextYear,
+    daysUntil,
+    changes,
+  };
+}
+
+export function getScheduleRowStatus(
+  row: ScheduleRow,
+  resolved: ResolvedAnnualTimings,
+  nextChange: NextTimingChange | null,
+  month: number,
+  day: number,
+): ScheduleRowStatus {
+  const activePrayers: Array<'fajr' | 'asr' | 'isha'> = [];
+  if (resolved.effectiveFrom.fajr.month === row.month && resolved.effectiveFrom.fajr.day === row.day && row.fajr) {
+    activePrayers.push('fajr');
+  }
+  if (resolved.effectiveFrom.asr.month === row.month && resolved.effectiveFrom.asr.day === row.day && row.asr) {
+    activePrayers.push('asr');
+  }
+  if (resolved.effectiveFrom.isha.month === row.month && resolved.effectiveFrom.isha.day === row.day && row.isha) {
+    activePrayers.push('isha');
+  }
+
+  const isNext = Boolean(nextChange && nextChange.month === row.month && nextChange.day === row.day);
+  if (activePrayers.length > 0) {
+    return { kind: 'active', activePrayers, isNext };
+  }
+  const rowKey = row.month * 100 + row.day;
+  const todayKey = month * 100 + day;
+  return {
+    kind: rowKey > todayKey ? 'upcoming' : 'past',
+    activePrayers: [],
+    isNext,
   };
 }

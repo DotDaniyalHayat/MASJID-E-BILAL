@@ -1,5 +1,6 @@
 import type { PrayerItem, TimetablePayload } from '../types/timetable';
 import {
+  OFFICIAL_SCHEDULE_VERSION,
   PDF_ANNUAL_SCHEDULE,
   formatTime24To12,
   resolveAnnualTimingsForDate,
@@ -264,5 +265,10 @@ export function buildInstantInitialTimetable(now: Date = new Date()): TimetableP
       noteUr: '',
     },
     announcements: [],
+    scheduleMeta: {
+      version: `${OFFICIAL_SCHEDULE_VERSION}:instant:${PDF_ANNUAL_SCHEDULE.length}`,
+      updatedAt: now.toISOString(),
+      rowCount: PDF_ANNUAL_SCHEDULE.length,
+    },
   };
 }

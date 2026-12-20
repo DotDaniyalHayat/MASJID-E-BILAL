@@ -14,7 +14,17 @@ import {
   requireAdmin,
   setSessionCookie,
 } from './auth.ts';
-import { getDb, hashPassword, logAdminActivity, restorePdfSchedule, verifyPassword } from './db.ts';
+import {
+  createScheduleBackup,
+  getDb,
+  getScheduleMeta,
+  hashPassword,
+  logAdminActivity,
+  logScheduleHistory,
+  restorePdfSchedule,
+  touchScheduleUpdatedAt,
+  verifyPassword,
+} from './db.ts';
 import {
   PDF_ANNUAL_SCHEDULE,
   addMinutesTo24Time,
@@ -23,6 +33,14 @@ import {
   resolveAnnualTimingsForDate,
   type ScheduleRow,
 } from './pdfSchedule.ts';
+import {
+  buildScheduleXlsxBuffer,
+  formatMonthDay,
+  isValidMonthDay,
+  parseScheduleCsv,
+  parseScheduleXlsxBuffer,
+  serializeScheduleCsv,
+} from './scheduleSpreadsheet.ts';
 import { buildTodayTimetablePayload } from './timetableService.ts';
 
 function isSafeHttpUrl(raw: string): boolean {
@@ -110,12 +128,9 @@ export function createApiApp(): express.Express {
     res.json({ ok: true, timezone: 'Asia/Karachi', karachiDate: getKarachiDateInfo().isoDate });
   });
 
-  app.get('/api/timetable/today', async (req, res) => {
-    const isFresh = req.query.fresh === '1';
-    res.setHeader(
-      'Cache-Control',
-      isFresh ? 'no-store' : 'public, max-age=30, s-maxage=60, stale-while-revalidate=300',
-    );
+  app.get('/api/timetable/today', async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
     try {
       const payload = await buildTodayTimetablePayload(false);
       res.json(payload);
@@ -132,31 +147,34 @@ export function createApiApp(): express.Express {
     }
   });
 
-  app.get('/api/schedule/annual', (req, res) => {
-    const isFresh = req.query.fresh === '1';
-    res.setHeader(
-      'Cache-Control',
-      isFresh ? 'no-store' : 'public, max-age=300, s-maxage=1800, stale-while-revalidate=3600',
-    );
+  app.get('/api/schedule/annual', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
     try {
       const db = getDb();
       const rows = db
         .prepare(
-          `SELECT id, month, day, fajr, asr, isha, is_default_pdf FROM prayer_schedule ORDER BY month ASC, day ASC`,
+          `SELECT id, month, day, fajr, asr, isha, is_default_pdf, updated_at FROM prayer_schedule ORDER BY month ASC, day ASC`,
         )
         .all() as unknown as ScheduleRow[];
-      res.json({ rows });
+      res.json({
+        rows,
+        scheduleMeta: getScheduleMeta(db),
+        karachiDate: getKarachiDateInfo().isoDate,
+      });
     } catch {
       const rows = PDF_ANNUAL_SCHEDULE.map((row, idx) => ({
         id: idx + 1,
         ...row,
         is_default_pdf: 1,
       }));
-      res.json({ rows });
+      res.json({ rows, karachiDate: getKarachiDateInfo().isoDate });
     }
   });
 
   app.get('/api/timetable/date', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
     const month = Number(req.query.month);
     const day = Number(req.query.day);
     if (
@@ -493,7 +511,7 @@ export function createApiApp(): express.Express {
       const overrides = db.prepare(`SELECT * FROM prayer_overrides`).all();
       const schedule = db
         .prepare(
-          `SELECT id, month, day, fajr, asr, isha, is_default_pdf FROM prayer_schedule ORDER BY month ASC, day ASC`,
+          `SELECT id, month, day, fajr, asr, isha, is_default_pdf, updated_at FROM prayer_schedule ORDER BY month ASC, day ASC`,
         )
         .all();
       const hijriSettings = db.prepare(`SELECT * FROM hijri_date_settings WHERE id = 1`).get();
@@ -547,31 +565,395 @@ export function createApiApp(): express.Express {
     res.json({ ok: true });
   });
 
-  // Annual Schedule Management (CRUD + Restore PDF defaults)
+  // Annual Schedule Management (CRUD + Validation + Backups + Rollback + History + CSV/XLSX)
   app.post('/api/admin/schedule', requireAdmin, (req, res) => {
+    const admin = (req as express.Request & { admin: { username: string } }).admin;
     const { month, day, fajr, asr, isha } = req.body || {};
     const m = Number(month);
     const d = Number(day);
-    if (!Number.isInteger(m) || m < 1 || m > 12 || !Number.isInteger(d) || d < 1 || d > 31) {
-      res.status(400).json({ error: 'Valid month (1-12) and day (1-31) required' });
+    if (!isValidMonthDay(m, d)) {
+      res.status(400).json({ error: `Invalid calendar date (month ${m}, day ${d}).` });
       return;
     }
-    const clean = (val: unknown): string | null => {
+    const clean = (val: unknown, label: string): string | null => {
       if (val === null || val === undefined || val === '') return null;
       const str = String(val).trim();
-      if (!isValidTime24(str)) throw new Error(`Invalid time format: ${str}`);
+      if (!isValidTime24(str)) throw new Error(`Invalid ${label} time format: ${str}`);
       return str;
     };
     try {
-      const f = clean(fajr);
-      const a = clean(asr);
-      const i = clean(isha);
+      const f = clean(fajr, 'Fajr');
+      const a = clean(asr, 'Asr');
+      const i = clean(isha, 'Isha');
       if (!f && !a && !i) {
-        res.status(400).json({ error: 'Provide at least one prayer time (Fajr, Asr, or Isha)' });
+        res.status(400).json({ error: 'Provide at least one prayer time (Fajr, Asr, or Isha).' });
         return;
       }
       const db = getDb();
+      const existing = db
+        .prepare(`SELECT id FROM prayer_schedule WHERE month = ? AND day = ?`)
+        .get(m, d) as { id: number } | undefined;
+      if (existing) {
+        res.status(409).json({
+          error: `${formatMonthDay(m, d)} already exists in the schedule. Edit the existing row instead.`,
+        });
+        return;
+      }
+      const result = db
+        .prepare(
+          `INSERT INTO prayer_schedule (month, day, fajr, asr, isha, is_default_pdf, updated_at)
+           VALUES (?, ?, ?, ?, ?, 0, datetime('now'))`,
+        )
+        .run(m, d, f, a, i);
+      touchScheduleUpdatedAt(db);
+
+      const dateLabel = formatMonthDay(m, d);
+      const entries: Array<[string, string | null]> = [
+        ['fajr', f],
+        ['asr', a],
+        ['isha', i],
+      ];
+      for (const [prayer, val] of entries) {
+        if (val) {
+          logScheduleHistory(db, {
+            adminUsername: admin.username,
+            action: 'create',
+            effectiveDate: dateLabel,
+            month: m,
+            day: d,
+            prayer,
+            oldValue: null,
+            newValue: formatTime24To12(val),
+          });
+        }
+      }
+      logAdminActivity(
+        db,
+        admin.username,
+        'create',
+        'annual_schedule',
+        `${dateLabel}: Fajr ${f ? formatTime24To12(f) : '—'}, Asr ${a ? formatTime24To12(a) : '—'}, Isha ${i ? formatTime24To12(i) : '—'}`,
+      );
+      res.json({ ok: true, id: Number(result.lastInsertRowid) });
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  app.put('/api/admin/schedule/:id', requireAdmin, (req, res) => {
+    const admin = (req as express.Request & { admin: { username: string } }).admin;
+    const id = Number(req.params.id);
+    const { month, day, fajr, asr, isha } = req.body || {};
+    const m = Number(month);
+    const d = Number(day);
+    if (!Number.isInteger(id) || !isValidMonthDay(m, d)) {
+      res.status(400).json({ error: 'Invalid schedule entry date or ID.' });
+      return;
+    }
+    const clean = (val: unknown, label: string): string | null => {
+      if (val === null || val === undefined || val === '') return null;
+      const str = String(val).trim();
+      if (!isValidTime24(str)) throw new Error(`Invalid ${label} time format: ${str}`);
+      return str;
+    };
+    try {
+      const f = clean(fajr, 'Fajr');
+      const a = clean(asr, 'Asr');
+      const i = clean(isha, 'Isha');
+      if (!f && !a && !i) {
+        res.status(400).json({ error: 'Keep at least one prayer time or delete the row instead.' });
+        return;
+      }
+      const db = getDb();
+      const current = db
+        .prepare(`SELECT id, month, day, fajr, asr, isha FROM prayer_schedule WHERE id = ?`)
+        .get(id) as ScheduleRow | undefined;
+      if (!current) {
+        res.status(404).json({ error: 'Schedule entry not found.' });
+        return;
+      }
+      const collision = db
+        .prepare(`SELECT id FROM prayer_schedule WHERE month = ? AND day = ? AND id != ?`)
+        .get(m, d, id) as { id: number } | undefined;
+      if (collision) {
+        res.status(409).json({
+          error: `${formatMonthDay(m, d)} already exists in another row. Choose a different date.`,
+        });
+        return;
+      }
+
       db.prepare(
+        `UPDATE prayer_schedule SET month = ?, day = ?, fajr = ?, asr = ?, isha = ?, is_default_pdf = 0, updated_at = datetime('now') WHERE id = ?`,
+      ).run(m, d, f, a, i, id);
+      touchScheduleUpdatedAt(db);
+
+      const oldDateLabel = formatMonthDay(current.month, current.day);
+      const newDateLabel = formatMonthDay(m, d);
+      if (current.month !== m || current.day !== d) {
+        logScheduleHistory(db, {
+          adminUsername: admin.username,
+          action: 'update',
+          effectiveDate: newDateLabel,
+          month: m,
+          day: d,
+          prayer: 'date',
+          oldValue: oldDateLabel,
+          newValue: newDateLabel,
+        });
+      }
+      const diffs: Array<[string, string | null, string | null]> = [
+        ['fajr', current.fajr, f],
+        ['asr', current.asr, a],
+        ['isha', current.isha, i],
+      ];
+      for (const [prayer, oldVal, newVal] of diffs) {
+        if ((oldVal || null) !== (newVal || null)) {
+          logScheduleHistory(db, {
+            adminUsername: admin.username,
+            action: 'update',
+            effectiveDate: newDateLabel,
+            month: m,
+            day: d,
+            prayer,
+            oldValue: oldVal ? formatTime24To12(oldVal) : '—',
+            newValue: newVal ? formatTime24To12(newVal) : '—',
+          });
+        }
+      }
+      logAdminActivity(
+        db,
+        admin.username,
+        'update',
+        'annual_schedule',
+        `${newDateLabel}: Fajr ${f ? formatTime24To12(f) : '—'}, Asr ${a ? formatTime24To12(a) : '—'}, Isha ${i ? formatTime24To12(i) : '—'}`,
+      );
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  app.delete('/api/admin/schedule/:id', requireAdmin, (req, res) => {
+    const admin = (req as express.Request & { admin: { username: string } }).admin;
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      res.status(400).json({ error: 'Invalid schedule ID' });
+      return;
+    }
+    const db = getDb();
+    const current = db
+      .prepare(`SELECT id, month, day, fajr, asr, isha FROM prayer_schedule WHERE id = ?`)
+      .get(id) as ScheduleRow | undefined;
+    if (!current) {
+      res.status(404).json({ error: 'Schedule entry not found.' });
+      return;
+    }
+    const dateLabel = formatMonthDay(current.month, current.day);
+    db.prepare(`DELETE FROM prayer_schedule WHERE id = ?`).run(id);
+    touchScheduleUpdatedAt(db);
+    logScheduleHistory(db, {
+      adminUsername: admin.username,
+      action: 'delete',
+      effectiveDate: dateLabel,
+      month: current.month,
+      day: current.day,
+      prayer: 'schedule',
+      oldValue: `Fajr ${current.fajr ? formatTime24To12(current.fajr) : '—'}, Asr ${current.asr ? formatTime24To12(current.asr) : '—'}, Isha ${current.isha ? formatTime24To12(current.isha) : '—'}`,
+      newValue: 'Deleted',
+    });
+    logAdminActivity(db, admin.username, 'delete', 'annual_schedule', dateLabel);
+    res.json({ ok: true });
+  });
+
+  app.post('/api/admin/schedule/restore-pdf', requireAdmin, (req, res) => {
+    const admin = (req as express.Request & { admin: { username: string } }).admin;
+    const db = getDb();
+    const backupId = restorePdfSchedule(db, admin.username);
+    logAdminActivity(
+      db,
+      admin.username,
+      'restore_pdf',
+      'annual_schedule',
+      `Restored ${PDF_ANNUAL_SCHEDULE.length} official PDF rows${backupId ? ` (backup #${backupId})` : ''}`,
+    );
+    res.json({ ok: true, backupId, rowCount: PDF_ANNUAL_SCHEDULE.length });
+  });
+
+  app.get('/api/admin/schedule/backups', requireAdmin, (_req, res) => {
+    const db = getDb();
+    const backups = db
+      .prepare(
+        `SELECT id, label, reason, created_by, row_count, created_at
+         FROM prayer_schedule_backups
+         ORDER BY id DESC
+         LIMIT 30`,
+      )
+      .all();
+    res.json({ backups });
+  });
+
+  app.post('/api/admin/schedule/backups', requireAdmin, (req, res) => {
+    const admin = (req as express.Request & { admin: { username: string } }).admin;
+    const db = getDb();
+    const label = String(req.body?.label || '').trim() || `Manual backup (${new Date().toISOString().slice(0, 10)})`;
+    const backupId = createScheduleBackup(db, label, 'manual', admin.username);
+    logAdminActivity(db, admin.username, 'backup', 'annual_schedule', `${label} (#${backupId})`);
+    res.json({ ok: true, id: backupId });
+  });
+
+  app.post('/api/admin/schedule/backups/:id/rollback', requireAdmin, (req, res) => {
+    const admin = (req as express.Request & { admin: { username: string } }).admin;
+    const backupId = Number(req.params.id);
+    if (!Number.isInteger(backupId)) {
+      res.status(400).json({ error: 'Invalid backup ID.' });
+      return;
+    }
+    const db = getDb();
+    const backup = db
+      .prepare(`SELECT id, label, snapshot_json FROM prayer_schedule_backups WHERE id = ?`)
+      .get(backupId) as { id: number; label: string; snapshot_json: string } | undefined;
+    if (!backup) {
+      res.status(404).json({ error: 'Backup snapshot not found.' });
+      return;
+    }
+    let rows: ScheduleRow[];
+    try {
+      const parsed = JSON.parse(backup.snapshot_json);
+      if (!Array.isArray(parsed) || parsed.length === 0) {
+        throw new Error('Backup snapshot is empty.');
+      }
+      rows = parsed;
+    } catch {
+      res.status(400).json({ error: 'Backup snapshot data is invalid or corrupted.' });
+      return;
+    }
+
+    db.exec('BEGIN');
+    try {
+      const preRollbackBackupId = createScheduleBackup(
+        db,
+        `Auto-backup before rollback to #${backup.id}`,
+        'before_rollback',
+        admin.username,
+      );
+      db.prepare(`DELETE FROM prayer_schedule`).run();
+      const insert = db.prepare(
+        `INSERT INTO prayer_schedule (month, day, fajr, asr, isha, is_default_pdf, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, datetime('now'))`,
+      );
+      for (const row of rows) {
+        if (!isValidMonthDay(Number(row.month), Number(row.day))) {
+          throw new Error(`Invalid date inside backup: ${row.month}/${row.day}`);
+        }
+        insert.run(
+          Number(row.month),
+          Number(row.day),
+          row.fajr || null,
+          row.asr || null,
+          row.isha || null,
+          row.is_default_pdf ? 1 : 0,
+        );
+      }
+      touchScheduleUpdatedAt(db);
+      logScheduleHistory(db, {
+        adminUsername: admin.username,
+        action: 'rollback',
+        effectiveDate: `Backup #${backup.id}`,
+        prayer: 'schedule',
+        oldValue: `Saved pre-rollback backup #${preRollbackBackupId}`,
+        newValue: `Restored ${rows.length} rows (${backup.label})`,
+      });
+      db.exec('COMMIT');
+      logAdminActivity(db, admin.username, 'rollback', 'annual_schedule', `Rolled back to backup #${backup.id} (${rows.length} rows)`);
+      res.json({ ok: true, rowCount: rows.length, preRollbackBackupId });
+    } catch (err) {
+      db.exec('ROLLBACK');
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  app.get('/api/admin/schedule/history', requireAdmin, (_req, res) => {
+    const db = getDb();
+    const history = db
+      .prepare(`SELECT * FROM prayer_schedule_history ORDER BY id DESC LIMIT 100`)
+      .all();
+    res.json({ history });
+  });
+
+  app.get('/api/admin/schedule/export', requireAdmin, (req, res) => {
+    const format = String(req.query.format || 'csv').toLowerCase();
+    const db = getDb();
+    const rows = db
+      .prepare(`SELECT id, month, day, fajr, asr, isha, is_default_pdf FROM prayer_schedule ORDER BY month ASC, day ASC`)
+      .all() as unknown as ScheduleRow[];
+    const dateStamp = getKarachiDateInfo().isoDate;
+
+    if (format === 'xlsx') {
+      const buffer = buildScheduleXlsxBuffer(rows);
+      res.setHeader(
+        'Content-Type',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      );
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="masjid-e-bilal-schedule-${dateStamp}.xlsx"`,
+      );
+      res.send(buffer);
+      return;
+    }
+
+    const csv = serializeScheduleCsv(rows);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="masjid-e-bilal-schedule-${dateStamp}.csv"`,
+    );
+    res.send(`\uFEFF${csv}`);
+  });
+
+  app.post('/api/admin/schedule/import', requireAdmin, (req, res) => {
+    const admin = (req as express.Request & { admin: { username: string } }).admin;
+    const { format, content, mode } = req.body || {};
+    const fmt = String(format || 'csv').toLowerCase();
+    const importMode = mode === 'replace' ? 'replace' : 'merge';
+
+    if (typeof content !== 'string' || !content.trim()) {
+      res.status(400).json({ error: 'Upload file content is required.' });
+      return;
+    }
+    if (content.length > 900_000) {
+      res.status(400).json({ error: 'Uploaded file is too large (max ~650 KB).' });
+      return;
+    }
+
+    const parsed =
+      fmt === 'xlsx'
+        ? parseScheduleXlsxBuffer(Buffer.from(content, 'base64'))
+        : parseScheduleCsv(content);
+
+    if (parsed.errors.length > 0) {
+      res.status(400).json({
+        error: `Validation failed (${parsed.errors.length} issue${parsed.errors.length > 1 ? 's' : ''}). No database changes were made.`,
+        details: parsed.errors.slice(0, 20),
+      });
+      return;
+    }
+
+    const db = getDb();
+    db.exec('BEGIN');
+    try {
+      const backupId = createScheduleBackup(
+        db,
+        `Auto-backup before ${fmt.toUpperCase()} import (${importMode})`,
+        `before_import_${fmt}`,
+        admin.username,
+      );
+
+      if (importMode === 'replace') {
+        db.prepare(`DELETE FROM prayer_schedule`).run();
+      }
+
+      const upsert = db.prepare(
         `INSERT INTO prayer_schedule (month, day, fajr, asr, isha, is_default_pdf, updated_at)
          VALUES (?, ?, ?, ?, ?, 0, datetime('now'))
          ON CONFLICT(month, day) DO UPDATE SET
@@ -580,65 +962,33 @@ export function createApiApp(): express.Express {
            isha = excluded.isha,
            is_default_pdf = 0,
            updated_at = datetime('now')`,
-      ).run(m, d, f, a, i);
-      res.json({ ok: true });
+      );
+      for (const row of parsed.rows) {
+        upsert.run(row.month, row.day, row.fajr, row.asr, row.isha);
+      }
+
+      touchScheduleUpdatedAt(db);
+      logScheduleHistory(db, {
+        adminUsername: admin.username,
+        action: `import_${fmt}`,
+        effectiveDate: `${parsed.rows.length} dates (${importMode})`,
+        prayer: 'schedule',
+        oldValue: `Backup #${backupId}`,
+        newValue: `Imported ${parsed.rows.length} rows via ${fmt.toUpperCase()}`,
+      });
+      db.exec('COMMIT');
+      logAdminActivity(
+        db,
+        admin.username,
+        `import_${fmt}`,
+        'annual_schedule',
+        `${importMode}: ${parsed.rows.length} rows (backup #${backupId})`,
+      );
+      res.json({ ok: true, importedCount: parsed.rows.length, backupId, mode: importMode });
     } catch (err) {
+      db.exec('ROLLBACK');
       res.status(400).json({ error: (err as Error).message });
     }
-  });
-
-  app.put('/api/admin/schedule/:id', requireAdmin, (req, res) => {
-    const id = Number(req.params.id);
-    const { month, day, fajr, asr, isha } = req.body || {};
-    const m = Number(month);
-    const d = Number(day);
-    if (
-      !Number.isInteger(id) ||
-      !Number.isInteger(m) ||
-      m < 1 ||
-      m > 12 ||
-      !Number.isInteger(d) ||
-      d < 1 ||
-      d > 31
-    ) {
-      res.status(400).json({ error: 'Invalid schedule entry parameters' });
-      return;
-    }
-    const clean = (val: unknown): string | null => {
-      if (val === null || val === undefined || val === '') return null;
-      const str = String(val).trim();
-      if (!isValidTime24(str)) throw new Error(`Invalid time format: ${str}`);
-      return str;
-    };
-    try {
-      const f = clean(fajr);
-      const a = clean(asr);
-      const i = clean(isha);
-      const db = getDb();
-      db.prepare(
-        `UPDATE prayer_schedule SET month = ?, day = ?, fajr = ?, asr = ?, isha = ?, is_default_pdf = 0, updated_at = datetime('now') WHERE id = ?`,
-      ).run(m, d, f, a, i, id);
-      res.json({ ok: true });
-    } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
-    }
-  });
-
-  app.delete('/api/admin/schedule/:id', requireAdmin, (req, res) => {
-    const id = Number(req.params.id);
-    if (!Number.isInteger(id)) {
-      res.status(400).json({ error: 'Invalid schedule ID' });
-      return;
-    }
-    const db = getDb();
-    db.prepare(`DELETE FROM prayer_schedule WHERE id = ?`).run(id);
-    res.json({ ok: true });
-  });
-
-  app.post('/api/admin/schedule/restore-pdf', requireAdmin, (_req, res) => {
-    const db = getDb();
-    restorePdfSchedule(db);
-    res.json({ ok: true });
   });
 
   // Maghrib & Karachi Location Settings
@@ -1307,6 +1657,8 @@ export function createApiApp(): express.Express {
       version: 1,
       mosque_settings: db.prepare(`SELECT * FROM mosque_settings WHERE id = 1`).get(),
       prayer_schedule: db.prepare(`SELECT * FROM prayer_schedule ORDER BY month ASC, day ASC`).all(),
+      prayer_schedule_backups: db.prepare(`SELECT id, label, reason, created_by, row_count, created_at FROM prayer_schedule_backups ORDER BY id DESC`).all(),
+      prayer_schedule_history: db.prepare(`SELECT * FROM prayer_schedule_history ORDER BY id DESC LIMIT 200`).all(),
       prayer_overrides: db.prepare(`SELECT * FROM prayer_overrides`).all(),
       hijri_date_settings: db.prepare(`SELECT * FROM hijri_date_settings WHERE id = 1`).get(),
       qaza_settings: db.prepare(`SELECT * FROM qaza_settings WHERE id = 1`).get(),

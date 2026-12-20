@@ -63,7 +63,7 @@ export default defineConfig(({command, mode}) => {
           ],
         },
         workbox: {
-          cacheId: 'masjid-bilal-v20261219b',
+          cacheId: 'masjid-bilal-v20261220',
           dontCacheBustURLsMatching: /^assets\/.*-[A-Za-z0-9_-]{8}\.(js|css)$/,
           globPatterns: ['**/*.{js,css,html,ico,png,webp,svg,woff,woff2}'],
           globIgnores: ['**/aistudio/**'],
@@ -77,7 +77,7 @@ export default defineConfig(({command, mode}) => {
               urlPattern: /\/assets\/logo-watermark\.webp/i,
               handler: 'StaleWhileRevalidate',
               options: {
-                cacheName: 'masjid-logo-watermark-v20261219b',
+                cacheName: 'masjid-logo-watermark-v20261220',
                 expiration: {
                   maxEntries: 4,
                   maxAgeSeconds: 60 * 60 * 24 * 30,
@@ -88,13 +88,14 @@ export default defineConfig(({command, mode}) => {
               },
             },
             {
-              urlPattern: /^\/api\/timetable\/today/i,
+              urlPattern: /^\/api\/(timetable\/today|schedule\/annual|timetable\/date)/i,
               handler: 'NetworkFirst',
               options: {
-                cacheName: 'masjid-timetable-api-cache',
+                cacheName: 'masjid-timetable-api-v20261220',
+                networkTimeoutSeconds: 3,
                 expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 7,
+                  maxEntries: 12,
+                  maxAgeSeconds: 60 * 60 * 24,
                 },
                 cacheableResponse: {
                   statuses: [0, 200],

@@ -1,5 +1,5 @@
 import { fetchAndCacheKarachiDailyData, getKarachiDateInfo } from './aladhan.ts';
-import { getDb } from './db.ts';
+import { getDb, getScheduleMeta } from './db.ts';
 import {
   addMinutesTo24Time,
   formatTime24To12,
@@ -499,5 +499,6 @@ export async function buildTodayTimetablePayload(forceRefreshApi = false) {
       noteUr: eid.note_ur,
     },
     announcements,
+    scheduleMeta: getScheduleMeta(db),
   };
 }

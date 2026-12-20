@@ -26,7 +26,7 @@ export const AnnualScheduleModal: React.FC<AnnualScheduleModalProps> = ({
     let cancelled = false;
     setLoading(true);
     setError('');
-    fetch('/api/schedule/annual')
+    fetch('/api/schedule/annual', { cache: 'no-store' })
       .then((res) => {
         if (!res.ok) throw new Error('Failed to load annual schedule');
         return res.json();

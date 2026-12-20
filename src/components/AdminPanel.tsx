@@ -37,6 +37,7 @@ import type { AnnouncementItem, AnnualScheduleRow, TimetablePayload } from '../t
 import { MONTH_NAMES_EN } from '../utils/i18n';
 import { formatTime24To12Client } from '../utils/karachiClock';
 import { AdminPlatformTabs } from './AdminPlatformTabs';
+import { AnnualScheduleManager } from './AnnualScheduleManager';
 import { MosqueEmblem } from './MosqueEmblem';
 
 interface AdminPanelProps {
@@ -142,21 +143,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
 
   // Override edit states
   const [overrideInputs, setOverrideInputs] = useState<Record<string, string>>({});
-
-  // Schedule add/edit state
-  const [newMonth, setNewMonth] = useState(1);
-  const [newDay, setNewDay] = useState(1);
-  const [newFajr, setNewFajr] = useState('');
-  const [newAsr, setNewAsr] = useState('');
-  const [newIsha, setNewIsha] = useState('');
-  const [editingRowId, setEditingRowId] = useState<number | null>(null);
-  const [editRowData, setEditRowData] = useState<{
-    month: number;
-    day: number;
-    fajr: string;
-    asr: string;
-    isha: string;
-  }>({ month: 1, day: 1, fajr: '', asr: '', isha: '' });
 
   // Maghrib state
   const [maghribAuto, setMaghribAuto] = useState(true);
@@ -391,57 +377,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
     const res = await adminFetch('/api/admin/overrides/reset-all', { method: 'POST' });
     if (!res.ok) return notify('err', 'Failed to reset overrides');
     await refreshAfterMutation('All prayer overrides reset to default schedule');
-  };
-
-  const handleAddScheduleRow = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const res = await adminFetch('/api/admin/schedule', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        month: newMonth,
-        day: newDay,
-        fajr: newFajr || null,
-        asr: newAsr || null,
-        isha: newIsha || null,
-      }),
-    });
-    const json = await res.json();
-    if (!res.ok) return notify('err', json.error || 'Failed to add schedule entry');
-    setNewFajr('');
-    setNewAsr('');
-    setNewIsha('');
-    await refreshAfterMutation('Annual schedule date saved');
-  };
-
-  const handleUpdateScheduleRow = async (id: number) => {
-    const res = await adminFetch(`/api/admin/schedule/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        month: editRowData.month,
-        day: editRowData.day,
-        fajr: editRowData.fajr || null,
-        asr: editRowData.asr || null,
-        isha: editRowData.isha || null,
-      }),
-    });
-    const json = await res.json();
-    if (!res.ok) return notify('err', json.error || 'Failed to update entry');
-    setEditingRowId(null);
-    await refreshAfterMutation('Schedule entry updated');
-  };
-
-  const handleDeleteScheduleRow = async (id: number) => {
-    const res = await adminFetch(`/api/admin/schedule/${id}`, { method: 'DELETE' });
-    if (!res.ok) return notify('err', 'Failed to delete schedule entry');
-    await refreshAfterMutation('Schedule entry deleted');
-  };
-
-  const handleRestorePdf = async () => {
-    const res = await adminFetch('/api/admin/schedule/restore-pdf', { method: 'POST' });
-    if (!res.ok) return notify('err', 'Failed to restore PDF schedule');
-    await refreshAfterMutation('Original Namaz Timings.pdf schedule restored');
   };
 
   const handleSaveMaghrib = async (resetToAuto = false) => {
@@ -824,7 +759,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
   // AUTHENTICATED ADMIN DASHBOARD
   const tabs: Array<{ id: AdminTab; label: string; icon: React.ReactNode }> = [
     { id: 'overview', label: 'Timings', icon: <Clock className="w-4 h-4" /> },
-    { id: 'schedule', label: 'Annual PDF', icon: <Calendar className="w-4 h-4" /> },
+    { id: 'schedule', label: 'Annual Namaz Schedule', icon: <Calendar className="w-4 h-4" /> },
     { id: 'maghrib', label: 'Maghrib', icon: <Sun className="w-4 h-4" /> },
     { id: 'qaza', label: 'Ending & Qaza', icon: <Compass className="w-4 h-4" /> },
     { id: 'jumuah_eid', label: "Jumu'ah & Eid", icon: <Moon className="w-4 h-4" /> },
@@ -1033,248 +968,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
           </div>
         )}
 
-        {/* TAB 2: ANNUAL TIMETABLE (Namaz Timings.pdf) */}
+        {/* TAB 2: ANNUAL NAMAZ SCHEDULE */}
         {overview && activeTab === 'schedule' && (
-          <div className="space-y-5">
-            <section className="rounded-2xl bg-white border border-[#1746B5]/10 p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="font-display text-xl font-bold text-[#1746B5]">
-                    Add Annual Change Date
-                  </h2>
-                  <p className="text-xs text-[#0B1F45]/65">
-                    Leave a prayer blank if it remains unchanged on that date.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleRestorePdf}
-                  className="min-h-[44px] px-4 inline-flex items-center gap-1.5 rounded-xl border border-[#2563EB] text-xs font-semibold text-[#1746B5] hover:bg-[#DBEAFE] cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Restore Original PDF Schedule</span>
-                </button>
-              </div>
-
-              <form onSubmit={handleAddScheduleRow} className="grid grid-cols-2 sm:grid-cols-6 gap-3 items-end">
-                <div>
-                  <label className="block text-xs font-semibold mb-1">Month</label>
-                  <select
-                    value={newMonth}
-                    onChange={(e) => setNewMonth(Number(e.target.value))}
-                    className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-2.5 text-sm"
-                  >
-                    {MONTH_NAMES_EN.map((m, i) => (
-                      <option key={m} value={i + 1}>
-                        {m}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold mb-1">Day</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={31}
-                    value={newDay}
-                    onChange={(e) => setNewDay(Number(e.target.value))}
-                    className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold mb-1">Fajr</label>
-                  <input
-                    type="time"
-                    value={newFajr}
-                    onChange={(e) => setNewFajr(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-2.5 text-sm font-mono-tabular"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold mb-1">Asr</label>
-                  <input
-                    type="time"
-                    value={newAsr}
-                    onChange={(e) => setNewAsr(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-2.5 text-sm font-mono-tabular"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold mb-1">Isha</label>
-                  <input
-                    type="time"
-                    value={newIsha}
-                    onChange={(e) => setNewIsha(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-2.5 text-sm font-mono-tabular"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="min-h-[44px] px-4 rounded-xl bg-[#1746B5] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[#103A8C] cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Save Date</span>
-                </button>
-              </form>
-            </section>
-
-            <section className="rounded-2xl bg-white border border-[#1746B5]/10 overflow-hidden">
-              <div className="px-5 py-4 border-b border-[#1746B5]/10">
-                <h3 className="font-semibold text-[#1746B5]">
-                  Annual Change Dates ({overview.schedule.length} entries)
-                </h3>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-sm">
-                  <thead className="bg-[#F8FBFF] border-b border-[#1746B5]/10 text-xs font-semibold text-[#1746B5]">
-                    <tr>
-                      <th className="py-3 px-4">Date</th>
-                      <th className="py-3 px-4">Fajr</th>
-                      <th className="py-3 px-4">Asr</th>
-                      <th className="py-3 px-4">Isha</th>
-                      <th className="py-3 px-4 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#1746B5]/8">
-                    {overview.schedule.map((row) => {
-                      const isEditing = editingRowId === row.id;
-                      return (
-                        <tr key={row.id} className="hover:bg-[#F8FBFF]/60">
-                          <td className="py-2.5 px-4 font-medium">
-                            {isEditing ? (
-                              <div className="flex gap-1.5">
-                                <select
-                                  value={editRowData.month}
-                                  onChange={(e) =>
-                                    setEditRowData((d) => ({ ...d, month: Number(e.target.value) }))
-                                  }
-                                  className="rounded-lg border px-2 py-1 text-xs"
-                                >
-                                  {MONTH_NAMES_EN.map((m, i) => (
-                                    <option key={m} value={i + 1}>
-                                      {m.slice(0, 3)}
-                                    </option>
-                                  ))}
-                                </select>
-                                <input
-                                  type="number"
-                                  min={1}
-                                  max={31}
-                                  value={editRowData.day}
-                                  onChange={(e) =>
-                                    setEditRowData((d) => ({ ...d, day: Number(e.target.value) }))
-                                  }
-                                  className="w-14 rounded-lg border px-2 py-1 text-xs"
-                                />
-                              </div>
-                            ) : (
-                              `${String(row.day).padStart(2, '0')} ${MONTH_NAMES_EN[row.month - 1]}`
-                            )}
-                          </td>
-                          <td className="py-2.5 px-4 font-mono-tabular">
-                            {isEditing ? (
-                              <input
-                                type="time"
-                                value={editRowData.fajr}
-                                onChange={(e) =>
-                                  setEditRowData((d) => ({ ...d, fajr: e.target.value }))
-                                }
-                                className="rounded-lg border px-2 py-1 text-xs"
-                              />
-                            ) : row.fajr ? (
-                              formatTime24To12Client(row.fajr)
-                            ) : (
-                              '—'
-                            )}
-                          </td>
-                          <td className="py-2.5 px-4 font-mono-tabular">
-                            {isEditing ? (
-                              <input
-                                type="time"
-                                value={editRowData.asr}
-                                onChange={(e) =>
-                                  setEditRowData((d) => ({ ...d, asr: e.target.value }))
-                                }
-                                className="rounded-lg border px-2 py-1 text-xs"
-                              />
-                            ) : row.asr ? (
-                              formatTime24To12Client(row.asr)
-                            ) : (
-                              '—'
-                            )}
-                          </td>
-                          <td className="py-2.5 px-4 font-mono-tabular">
-                            {isEditing ? (
-                              <input
-                                type="time"
-                                value={editRowData.isha}
-                                onChange={(e) =>
-                                  setEditRowData((d) => ({ ...d, isha: e.target.value }))
-                                }
-                                className="rounded-lg border px-2 py-1 text-xs"
-                              />
-                            ) : row.isha ? (
-                              formatTime24To12Client(row.isha)
-                            ) : (
-                              '—'
-                            )}
-                          </td>
-                          <td className="py-2.5 px-4 text-right space-x-2 whitespace-nowrap">
-                            {isEditing ? (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => handleUpdateScheduleRow(row.id)}
-                                  className="px-3 py-1.5 rounded-lg bg-[#1746B5] text-white text-xs font-medium cursor-pointer"
-                                >
-                                  Save
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setEditingRowId(null)}
-                                  className="px-3 py-1.5 rounded-lg border text-xs cursor-pointer"
-                                >
-                                  Cancel
-                                </button>
-                              </>
-                            ) : (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingRowId(row.id);
-                                    setEditRowData({
-                                      month: row.month,
-                                      day: row.day,
-                                      fajr: row.fajr || '',
-                                      asr: row.asr || '',
-                                      isha: row.isha || '',
-                                    });
-                                  }}
-                                  className="px-3 py-1.5 rounded-lg border border-[#1746B5]/20 text-xs font-medium text-[#1746B5] hover:bg-[#DBEAFE] cursor-pointer"
-                                >
-                                  Edit
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteScheduleRow(row.id)}
-                                  aria-label="Delete schedule row"
-                                  className="p-1.5 rounded-lg text-red-700 hover:bg-red-50 cursor-pointer inline-flex items-center"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
-                              </>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          </div>
+          <AnnualScheduleManager
+            schedule={overview.schedule}
+            timetable={overview.timetable}
+            onNotify={notify}
+            onRefresh={refreshAfterMutation}
+          />
         )}
 
         {/* TAB 3: MAGHRIB AUTOMATION */}

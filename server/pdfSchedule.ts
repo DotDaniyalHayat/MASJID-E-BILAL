@@ -1,9 +1,15 @@
 export {
+  OFFICIAL_SCHEDULE_VERSION,
   PDF_ANNUAL_SCHEDULE,
   addMinutesTo24Time,
+  computeDaysUntilMonthDay,
   formatTime24To12,
+  getNextTimingChange,
+  getScheduleRowStatus,
   isValidTime24,
   resolveAnnualTimingsForDate,
+  type NextTimingChange,
   type ResolvedAnnualTimings,
   type ScheduleRow,
+  type ScheduleRowStatus,
 } from '../src/utils/annualScheduleData.ts';

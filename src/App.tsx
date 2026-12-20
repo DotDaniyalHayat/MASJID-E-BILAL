@@ -8,7 +8,9 @@ import type {
   TimetablePayload,
 } from './types/timetable';
 import type { ShareCardPayload } from './components/ShareCardModal';
+import { OFFICIAL_SCHEDULE_VERSION } from './utils/annualScheduleData';
 import { buildInstantInitialTimetable } from './utils/instantTimetable';
+import { getKarachiNow } from './utils/karachiClock';
 
 const AdminPanel = lazy(() =>
   import('./components/AdminPanel').then((m) => ({ default: m.AdminPanel })),
@@ -101,7 +103,15 @@ function getInitialTimetable(): TimetablePayload {
   try {
     const cached = localStorage.getItem('masjid_cached_timetable');
     if (cached) {
-      return JSON.parse(cached) as TimetablePayload;
+      const parsed = JSON.parse(cached) as TimetablePayload;
+      const todayKarachi = getKarachiNow().isoDate;
+      const versionMatch =
+        typeof parsed?.scheduleMeta?.version === 'string' &&
+        parsed.scheduleMeta.version.startsWith(OFFICIAL_SCHEDULE_VERSION);
+      if (parsed?.date?.karachiIso === todayKarachi && versionMatch) {
+        return parsed;
+      }
+      localStorage.removeItem('masjid_cached_timetable');
     }
   } catch {
     // Ignore storage parse/access errors
@@ -247,10 +257,12 @@ export default function App() {
       const timer = window.setTimeout(() => controller.abort(), 8000);
       try {
         setError('');
-        const endpoint = forceFresh ? '/api/timetable/today?fresh=1' : '/api/timetable/today';
+        const endpoint = forceFresh
+          ? `/api/timetable/today?fresh=1&_t=${Date.now()}`
+          : '/api/timetable/today';
         const res = await fetch(endpoint, {
           signal: controller.signal,
-          cache: forceFresh ? 'no-store' : 'default',
+          cache: 'no-store',
         });
         if (!res.ok) throw new Error('Unable to load daily prayer timetable');
         const data = (await res.json()) as TimetablePayload;
@@ -298,8 +310,19 @@ export default function App() {
       if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
         fetchTimetable(false);
       }
-    }, 1000 * 60 * 15);
-    return () => window.clearInterval(interval);
+    }, 1000 * 60 * 5);
+    const onVisibilityOrFocus = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        fetchTimetable(true);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityOrFocus);
+    window.addEventListener('focus', onVisibilityOrFocus);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibilityOrFocus);
+      window.removeEventListener('focus', onVisibilityOrFocus);
+    };
   }, [fetchTimetable, fetchPlatform]);
 
   const navigate = useCallback(

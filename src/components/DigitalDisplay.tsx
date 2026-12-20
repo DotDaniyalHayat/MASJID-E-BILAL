@@ -81,39 +81,50 @@ export const DigitalDisplay: React.FC<DigitalDisplayProps> = ({ data, onExit, on
         background: 'radial-gradient(circle at 50% 0%, #1746B5 0%, #071A3D 55%, #030A18 100%)',
       }}
     >
-      {/* Top Bar */}
-      <header className="flex items-center justify-between gap-4 border-b border-[#93C5FD]/25 pb-4">
-        <div className="flex items-center gap-4">
+      {/* Top Bar: 3 equal columns — Left live clock, Center stacked logo above name, Right dates */}
+      <header className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 items-center gap-3 sm:gap-4 border-b border-[#93C5FD]/25 pb-3.5 lg:pb-4">
+        {/* LEFT SECTION: Live Pakistan Digital Clock */}
+        <div className="order-2 lg:order-1 min-w-0 justify-self-center sm:justify-self-start text-center sm:text-left">
+          <div className="font-mono-tabular text-3xl sm:text-4xl lg:text-4xl xl:text-5xl 2xl:text-6xl font-bold text-white leading-none tracking-tight whitespace-nowrap">
+            {`${String(clock.hours24 % 12 === 0 ? 12 : clock.hours24 % 12).padStart(2, '0')}:${String(clock.minutes).padStart(2, '0')}:${String(clock.seconds).padStart(2, '0')}`}
+            <span className="ml-2 text-lg sm:text-xl lg:text-xl xl:text-3xl 2xl:text-3xl font-semibold text-[#93C5FD] align-baseline">
+              {clock.hours24 >= 12 ? 'PM' : 'AM'}
+            </span>
+          </div>
+        </div>
+
+        {/* CENTER SECTION: Original Logo Above Mosque Name (Mathematically Centered) */}
+        <div className="order-1 sm:col-span-2 lg:col-span-1 lg:order-2 min-w-0 justify-self-center flex flex-col items-center justify-center text-center gap-0.5">
           <img
             src="/assets/logo-mark.webp?v=20261219b"
             alt="Masjid-e-Bilal"
             width={50}
             height={64}
             decoding="async"
-            className="h-14 sm:h-16 w-auto object-contain"
+            className="h-9 sm:h-10 lg:h-10 xl:h-11 2xl:h-12 w-auto object-contain shrink-0"
           />
-          <div>
-            <h1 className="font-masjid text-2xl sm:text-4xl font-bold tracking-[0.12em] text-white leading-none">
-              MASJID-E-BILAL
-            </h1>
-            <div className="font-calligraphy text-xl sm:text-2xl text-[#93C5FD] mt-1" dir="rtl" lang="ar">
-              مسجدِ بلال
-            </div>
+          <h1 className="font-masjid text-lg sm:text-xl lg:text-xl xl:text-2xl 2xl:text-3xl font-bold tracking-[0.12em] text-white leading-none whitespace-nowrap">
+            MASJID-E-BILAL
+          </h1>
+          <div
+            className="font-calligraphy text-sm sm:text-base lg:text-base xl:text-lg 2xl:text-xl text-[#93C5FD] leading-none"
+            dir="rtl"
+            lang="ar"
+          >
+            مسجد بلال
           </div>
         </div>
 
-        <div className="text-right">
-          <div className="font-mono-tabular text-4xl sm:text-6xl lg:text-7xl font-bold text-white leading-none tracking-tight">
-            {clock.formattedTime12}
+        {/* RIGHT SECTION: English/Gregorian & Islamic/Hijri Dates */}
+        <div className="order-3 min-w-0 justify-self-center sm:justify-self-end text-center sm:text-right">
+          <div className="text-base sm:text-lg lg:text-lg xl:text-2xl 2xl:text-[1.75rem] font-medium text-white leading-snug tracking-wide">
+            {data.date.weekdayEn}, {data.date.formattedGregorianEn}
           </div>
-          <div className="text-sm sm:text-lg text-[#DBEAFE] mt-1.5 flex items-center justify-end gap-3 flex-wrap">
-            <span>{data.date.weekdayEn}, {data.date.formattedGregorianEn}</span>
-            {data.date.hijri.monthEn && (
-              <span className="text-[#93C5FD] font-semibold">
-                · {data.date.hijri.day} {data.date.hijri.monthEn} {data.date.hijri.year} AH
-              </span>
-            )}
-          </div>
+          {data.date.hijri.monthEn && (
+            <div className="text-sm sm:text-base lg:text-base xl:text-xl 2xl:text-2xl font-semibold text-[#93C5FD] mt-0.5 leading-snug">
+              {data.date.hijri.day} {data.date.hijri.monthEn} {data.date.hijri.year} AH
+            </div>
+          )}
         </div>
       </header>
 

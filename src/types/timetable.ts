@@ -154,6 +154,11 @@ export interface TimetablePayload {
     noteUr: string;
   };
   announcements: AnnouncementItem[];
+  scheduleMeta?: {
+    version: string;
+    updatedAt: string;
+    rowCount: number;
+  };
 }
 
 export interface AnnualScheduleRow {
@@ -164,6 +169,29 @@ export interface AnnualScheduleRow {
   asr: string | null;
   isha: string | null;
   is_default_pdf: number;
+  updated_at?: string;
+}
+
+export interface ScheduleBackupItem {
+  id: number;
+  label: string;
+  reason: string;
+  created_by: string;
+  row_count: number;
+  created_at: string;
+}
+
+export interface ScheduleHistoryItem {
+  id: number;
+  admin_username: string;
+  action: string;
+  effective_date: string;
+  month: number | null;
+  day: number | null;
+  prayer: string;
+  old_value: string | null;
+  new_value: string | null;
+  created_at: string;
 }
 
 export interface RamadanSettings {
