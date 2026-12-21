@@ -236,14 +236,14 @@ export const RamadanSection: React.FC<RamadanSectionProps> = ({
             </h2>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-sm">
-              <thead className="bg-black/20 text-xs uppercase text-[#93C5FD]">
+            <table className={`w-full border-collapse text-sm ${isUrdu ? 'text-right' : 'text-left'}`}>
+              <thead className={`bg-black/20 text-xs text-[#93C5FD] ${isUrdu ? 'font-urdu' : 'uppercase'}`}>
                 <tr>
-                  <th className="py-3 px-4">Day</th>
-                  <th className="py-3 px-4">Date</th>
-                  <th className="py-3 px-4">Sehri Ends</th>
-                  <th className="py-3 px-4">Iftar</th>
-                  <th className="py-3 px-4">Notes</th>
+                  <th className="py-3 px-4">{isUrdu ? 'دن' : 'Day'}</th>
+                  <th className="py-3 px-4">{isUrdu ? 'تاریخ' : 'Date'}</th>
+                  <th className="py-3 px-4">{isUrdu ? 'اختتامِ سحری' : 'Sehri Ends'}</th>
+                  <th className="py-3 px-4">{isUrdu ? 'افطار' : 'Iftar'}</th>
+                  <th className="py-3 px-4">{isUrdu ? 'تفصیل' : 'Notes'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/10">
@@ -255,14 +255,16 @@ export const RamadanSection: React.FC<RamadanSectionProps> = ({
                       className={isToday ? 'bg-[#2563EB]/25 font-semibold' : 'hover:bg-white/5'}
                     >
                       <td className="py-2.5 px-4 font-mono-tabular text-[#93C5FD]">{row.day_number}</td>
-                      <td className="py-2.5 px-4 text-white">{row.gregorian_date || '—'}</td>
-                      <td className="py-2.5 px-4 font-mono-tabular text-white">
+                      <td className="py-2.5 px-4 text-white" dir="ltr">
+                        {row.gregorian_date || '—'}
+                      </td>
+                      <td className="py-2.5 px-4 font-mono-tabular text-white" dir="ltr">
                         {row.sehri_end ? formatTime24To12Client(row.sehri_end) : '—'}
                       </td>
-                      <td className="py-2.5 px-4 font-mono-tabular text-[#93C5FD]">
+                      <td className="py-2.5 px-4 font-mono-tabular text-[#93C5FD]" dir="ltr">
                         {row.iftar_time ? formatTime24To12Client(row.iftar_time) : '—'}
                       </td>
-                      <td className="py-2.5 px-4 text-xs text-[#BFDBFE]">
+                      <td className={`py-2.5 px-4 text-xs text-[#BFDBFE] ${isUrdu ? 'font-urdu' : ''}`}>
                         {(isUrdu ? row.note_ur : row.note_en) || '—'}
                       </td>
                     </tr>

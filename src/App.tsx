@@ -1,6 +1,8 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { AtmosphericSky } from './components/AtmosphericSky';
 import { NotFoundPage } from './components/NotFoundPage';
 import { PublicTimetable } from './components/PublicTimetable';
+import { usePrayerAtmosphere } from './hooks/usePrayerAtmosphere';
 import type {
   AppRoute,
   Language,
@@ -165,6 +167,7 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const inFlightRef = useRef<Promise<void> | null>(null);
+  const atmosphere = usePrayerAtmosphere(timetable, route !== 'admin');
 
   useEffect(() => {
     const pct = textScale === 'xl' ? '112%' : textScale === 'large' ? '106%' : '100%';
@@ -383,12 +386,12 @@ export default function App() {
 
   const handleRefresh = useCallback(() => fetchTimetable(true), [fetchTimetable]);
 
-  const shellBg = {
-    background: 'radial-gradient(circle at 50% 0%, #172852 0%, #0b1329 60%, #050814 100%)',
-  };
-
   return (
     <>
+      {route !== 'admin' && (
+        <AtmosphericSky phase={atmosphere.phase} reduceMotion={reduceMotion} />
+      )}
+
       {route === 'admin' && (
         <Suspense fallback={<PageLoader />}>
           <AdminPanel
@@ -399,21 +402,27 @@ export default function App() {
       )}
 
       {route === 'display' && (
-        <Suspense fallback={<PageLoader />}>
-          <DigitalDisplay
-            data={timetable}
-            onExit={() => navigate('home')}
-            onRefresh={handleRefresh}
-          />
-        </Suspense>
+        <div className="atm-content-layer">
+          <Suspense fallback={<PageLoader />}>
+            <DigitalDisplay
+              data={timetable}
+              atmosphere={atmosphere}
+              onExit={() => navigate('home')}
+              onRefresh={handleRefresh}
+            />
+          </Suspense>
+        </div>
       )}
 
-      {route === 'notfound' && <NotFoundPage onNavigate={navigate} />}
+      {route === 'notfound' && (
+        <div className="atm-content-layer">
+          <NotFoundPage onNavigate={navigate} />
+        </div>
+      )}
 
       {(route === 'ramadan' || route === 'community') && (
         <div
-          className="min-h-dvh text-[#f5f5f7] pt-5 sm:pt-7 logo-watermark-bg"
-          style={shellBg}
+          className="min-h-dvh text-[#f5f5f7] pt-5 sm:pt-7 logo-watermark-bg atm-content-layer"
           dir={language === 'ur' ? 'rtl' : 'ltr'}
         >
           <Suspense fallback={<PageLoader />}>
@@ -440,24 +449,26 @@ export default function App() {
       )}
 
       {route === 'home' && (
-        <PublicTimetable
-          data={timetable}
-          loading={loading}
-          error={error}
-          language={language}
-          onLanguageChange={handleLanguageChange}
-          reduceMotion={reduceMotion}
-          onToggleReduceMotion={handleToggleReduceMotion}
-          onOpenAdmin={() => navigate('admin')}
-          onRefresh={handleRefresh}
-          onNavigate={(r) => navigate(r)}
-          onOpenSearch={() => setSearchOpen(true)}
-          onOpenMonthlyCalendar={() => setMonthlyOpen(true)}
-          onShareCard={setShareCard}
-          ramadanEnabled={Boolean(platform.ramadan.settings.is_enabled)}
-          textScale={textScale}
-          onCycleTextScale={handleCycleTextScale}
-        />
+        <div className="atm-content-layer">
+          <PublicTimetable
+            data={timetable}
+            loading={loading}
+            error={error}
+            language={language}
+            onLanguageChange={handleLanguageChange}
+            reduceMotion={reduceMotion}
+            onToggleReduceMotion={handleToggleReduceMotion}
+            onOpenAdmin={() => navigate('admin')}
+            onRefresh={handleRefresh}
+            onNavigate={(r) => navigate(r)}
+            onOpenSearch={() => setSearchOpen(true)}
+            onOpenMonthlyCalendar={() => setMonthlyOpen(true)}
+            onShareCard={setShareCard}
+            ramadanEnabled={Boolean(platform.ramadan.settings.is_enabled)}
+            textScale={textScale}
+            onCycleTextScale={handleCycleTextScale}
+          />
+        </div>
       )}
 
       {/* Lazy-loaded global modals */}

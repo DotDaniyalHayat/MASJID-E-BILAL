@@ -582,10 +582,21 @@ export const AdminPlatformTabs: React.FC<AdminPlatformTabsProps> = ({
                 <button
                   type="button"
                   onClick={async () => {
-                    await adminFetch(`/api/admin/events/${ev.id}`, { method: 'DELETE' });
-                    onDataUpdated();
-                    loadTab();
+                    try {
+                      const res = await adminFetch(`/api/admin/events/${ev.id}`, { method: 'DELETE' });
+                      if (!res.ok) {
+                        const j = await res.json().catch(() => ({}));
+                        onNotify(j.error || 'Failed to delete event.', true);
+                        return;
+                      }
+                      onNotify('Event deleted.');
+                      onDataUpdated();
+                      loadTab();
+                    } catch {
+                      onNotify('Unable to delete event.', true);
+                    }
                   }}
+                  aria-label={`Delete ${ev.title_en}`}
                   className="p-2 rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -619,9 +630,22 @@ export const AdminPlatformTabs: React.FC<AdminPlatformTabsProps> = ({
                 <button
                   type="button"
                   onClick={async () => {
-                    await adminFetch(`/api/admin/contact-messages/${m.id}`, { method: 'DELETE' });
-                    loadTab();
+                    try {
+                      const res = await adminFetch(`/api/admin/contact-messages/${m.id}`, {
+                        method: 'DELETE',
+                      });
+                      if (!res.ok) {
+                        const j = await res.json().catch(() => ({}));
+                        onNotify(j.error || 'Failed to delete message.', true);
+                        return;
+                      }
+                      onNotify('Message deleted.');
+                      loadTab();
+                    } catch {
+                      onNotify('Unable to delete message.', true);
+                    }
                   }}
+                  aria-label={`Delete message from ${m.sender_name}`}
                   className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" />

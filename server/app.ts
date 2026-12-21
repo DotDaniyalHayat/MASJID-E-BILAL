@@ -239,13 +239,14 @@ export function createApiApp(): express.Express {
   });
 
   app.get('/api/notifications/latest', (req, res) => {
-    const sinceId = Number(req.query.sinceId || 0);
+    const rawSinceId = Number(req.query.sinceId || 0);
+    const safeSinceId = Number.isInteger(rawSinceId) && rawSinceId >= 0 ? rawSinceId : 0;
     const db = getDb();
     const rows = db
       .prepare(
         `SELECT id, announcement_id, title, body, created_at FROM notification_dispatches WHERE id > ? ORDER BY id DESC LIMIT 10`,
       )
-      .all(Number.isFinite(sinceId) ? sinceId : 0);
+      .all(safeSinceId);
     res.json({ dispatches: rows });
   });
 
@@ -1433,6 +1434,7 @@ export function createApiApp(): express.Express {
   });
 
   app.delete('/api/admin/announcements/:id', requireAdmin, (req, res) => {
+    const admin = (req as express.Request & { admin: { username: string } }).admin;
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) {
       res.status(400).json({ error: 'Invalid announcement ID' });
@@ -1440,6 +1442,7 @@ export function createApiApp(): express.Express {
     }
     const db = getDb();
     db.prepare(`DELETE FROM announcements WHERE id = ?`).run(id);
+    logAdminActivity(db, admin.username, 'delete', 'announcements', `#${id}`);
     res.json({ ok: true });
   });
 
@@ -1629,6 +1632,10 @@ export function createApiApp(): express.Express {
 
   app.put('/api/admin/contact-messages/:id', requireAdmin, (req, res) => {
     const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      res.status(400).json({ error: 'Invalid message ID' });
+      return;
+    }
     const status = ['unread', 'read', 'archived'].includes(String(req.body?.status))
       ? String(req.body.status)
       : 'read';
@@ -1638,9 +1645,15 @@ export function createApiApp(): express.Express {
   });
 
   app.delete('/api/admin/contact-messages/:id', requireAdmin, (req, res) => {
+    const admin = (req as express.Request & { admin: { username: string } }).admin;
     const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      res.status(400).json({ error: 'Invalid message ID' });
+      return;
+    }
     const db = getDb();
     db.prepare(`DELETE FROM contact_messages WHERE id = ?`).run(id);
+    logAdminActivity(db, admin.username, 'delete', 'contact_messages', `#${id}`);
     res.json({ ok: true });
   });
 

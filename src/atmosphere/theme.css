@@ -1,0 +1,521 @@
+/* ==========================================================================
+   PORTABLE ATMOSPHERIC PRAYER THEME SYSTEM (Full-Bright Zuhr Sun-Spot Edition)
+   Copy `src/atmosphere/` into any React / Next.js / Vite site and import theme.css
+   GPU-composited opacity crossfades only — zero canvas loops, 4K Smart TV safe.
+   ========================================================================== */
+
+:root {
+  --atm-accent: #93C5FD;
+  --atm-accent-soft: rgba(147, 197, 253, 0.16);
+  --atm-border: rgba(147, 197, 253, 0.28);
+  --atm-card-bg: rgba(8, 20, 44, 0.64);
+  --atm-card-active-bg: rgba(29, 78, 176, 0.58);
+  --atm-card-scrim: rgba(10, 20, 38, 0.48);
+  --atm-header-glass-bg: rgba(10, 24, 54, 0.56);
+  --atm-scrim-opacity: 0.26;
+  --atm-text-shadow: 0 2px 12px rgba(4, 12, 28, 0.86), 0 1px 3px rgba(0, 0, 0, 0.68);
+}
+
+/* --------------------------------------------------------------------------
+   Viewport Sky Engine
+   -------------------------------------------------------------------------- */
+.atm-sky-root {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background-color: #050c1e;
+}
+
+.atm-sky-layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  will-change: opacity;
+  transition: opacity 4s ease-in-out;
+}
+
+.atm-sky-layer.is-active {
+  opacity: 1;
+}
+
+.atm-sky-reduced .atm-sky-layer,
+.atm-sky-reduced .atm-sky-scrim {
+  transition: none !important;
+}
+
+/* 1. FAJR — Pre-Dawn: deep midnight navy overhead with subtle cool slate-blue horizon glow */
+.atm-sky-fajr {
+  background:
+    radial-gradient(ellipse 92% 40% at 50% 98%, rgba(72, 118, 188, 0.34) 0%, rgba(28, 62, 122, 0.16) 48%, transparent 78%),
+    linear-gradient(180deg, #030816 0%, #07122a 42%, #0e224b 76%, #18366c 100%);
+}
+.atm-fajr-haze {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 58% 15% at 22% 84%, rgba(6, 15, 34, 0.56) 0%, transparent 72%),
+    radial-gradient(ellipse 62% 16% at 78% 86%, rgba(6, 15, 34, 0.52) 0%, transparent 72%),
+    radial-gradient(ellipse 100% 22% at 50% 100%, rgba(132, 174, 228, 0.18) 0%, transparent 75%);
+}
+
+/* 2. SUNRISE — Cool twilight sapphire blending through muted rose-haze into champagne gold */
+.atm-sky-sunrise {
+  background:
+    radial-gradient(ellipse 74% 42% at 50% 92%, rgba(235, 196, 148, 0.56) 0%, rgba(198, 146, 108, 0.36) 36%, rgba(102, 118, 148, 0.18) 64%, transparent 86%),
+    linear-gradient(180deg, #1b3152 0%, #375378 32%, #68738a 58%, #ab8a76 80%, #cfa478 100%);
+}
+.atm-sunrise-glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 90%, rgba(255, 240, 208, 0.58) 0%, rgba(232, 186, 128, 0.28) 24%, transparent 56%),
+    radial-gradient(ellipse 52% 12% at 22% 72%, rgba(238, 198, 166, 0.18) 0%, transparent 70%),
+    radial-gradient(ellipse 56% 14% at 78% 76%, rgba(226, 178, 140, 0.18) 0%, transparent 70%);
+}
+
+/* 3. ZUHR — FULL-BRIGHT SUN-SPOT ZENITH: luminous cream-gold solar bloom fading into cerulean blue */
+.atm-sky-zuhr {
+  background:
+    radial-gradient(circle at 50% 11%, rgba(255, 253, 238, 0.90) 0%, rgba(248, 238, 196, 0.58) 18%, rgba(186, 218, 242, 0.38) 42%, transparent 72%),
+    linear-gradient(180deg, #cbdcf0 0%, #98c2e6 30%, #6ea8da 62%, #4a88c4 100%);
+}
+
+/* 7. JUMU'AH — Radiant midday sun-spot serenity + subtle champagne-gold warmth */
+.atm-sky-jumuah {
+  background:
+    radial-gradient(circle at 50% 11%, rgba(255, 251, 232, 0.92) 0%, rgba(246, 224, 172, 0.62) 20%, rgba(176, 210, 238, 0.34) 44%, transparent 72%),
+    linear-gradient(180deg, #c6d8ec 0%, #94bde2 32%, #689fd0 64%, #b6a27a 124%);
+}
+
+/* Full-viewport SunSpotLayer (soft realistic atmospheric diffusion — zero harsh spokes) */
+.atm-sky-sunspot {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.atm-sun-clouds {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 46% 12% at 16% 32%, rgba(255, 255, 255, 0.28) 0%, rgba(240, 246, 252, 0.10) 58%, transparent 100%),
+    radial-gradient(ellipse 40% 10% at 84% 26%, rgba(255, 255, 255, 0.25) 0%, rgba(240, 246, 252, 0.08) 58%, transparent 100%),
+    radial-gradient(ellipse 52% 14% at 28% 66%, rgba(255, 255, 255, 0.18) 0%, transparent 78%),
+    radial-gradient(ellipse 48% 12% at 74% 72%, rgba(255, 255, 255, 0.16) 0%, transparent 76%);
+}
+
+/* Soft volumetric downward atmospheric veil (smooth diffusion, no hard rays) */
+.atm-sun-beams {
+  position: absolute;
+  left: 50%;
+  top: 11%;
+  width: 120vmax;
+  height: 110vmax;
+  transform: translate(-50%, -42%);
+  background: radial-gradient(
+    ellipse 58% 68% at 50% 42%,
+    rgba(255, 252, 232, 0.42) 0%,
+    rgba(250, 240, 200, 0.18) 36%,
+    transparent 74%
+  );
+  pointer-events: none;
+}
+
+/* Soft golden-white corona halo */
+.atm-sun-corona {
+  position: absolute;
+  left: 50%;
+  top: 11%;
+  width: clamp(340px, 46vw, 800px);
+  height: clamp(340px, 46vw, 800px);
+  transform: translate(-50%, -50%);
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 250, 0.96) 0%,
+    rgba(255, 247, 214, 0.68) 22%,
+    rgba(250, 232, 174, 0.30) 46%,
+    rgba(210, 234, 252, 0.10) 68%,
+    transparent 82%
+  );
+}
+
+.atm-sky-sunspot--jumuah .atm-sun-corona {
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 248, 0.96) 0%,
+    rgba(250, 236, 186, 0.70) 24%,
+    rgba(243, 217, 164, 0.32) 46%,
+    transparent 80%
+  );
+}
+
+/* Distinct crisp luminous solar disc / sun spot */
+.atm-sun-disc {
+  position: absolute;
+  left: 50%;
+  top: 11%;
+  width: clamp(80px, 8.8vw, 144px);
+  height: clamp(80px, 8.8vw, 144px);
+  transform: translate(-50%, -50%);
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    #ffffff 0%,
+    #fffff6 54%,
+    #fef1be 84%,
+    rgba(253, 234, 168, 0.45) 100%
+  );
+  box-shadow:
+    0 0 32px 10px rgba(255, 255, 244, 0.95),
+    0 0 84px 28px rgba(255, 242, 192, 0.68),
+    0 0 160px 56px rgba(250, 228, 164, 0.42);
+}
+
+/* 4. ASR — Muted cool slate-grey zenith into warm hazy golden honey-amber horizon */
+.atm-sky-asr {
+  background:
+    radial-gradient(ellipse 76% 48% at 62% 82%, rgba(212, 162, 92, 0.48) 0%, rgba(176, 128, 72, 0.28) 42%, transparent 76%),
+    linear-gradient(180deg, #3c4654 0%, #59636d 32%, #807a72 58%, #a68153 82%, #ba8b4c 100%);
+}
+.atm-asr-glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 78% 44%, rgba(248, 218, 166, 0.32) 0%, rgba(208, 152, 76, 0.16) 28%, transparent 58%),
+    radial-gradient(ellipse 64% 14% at 40% 70%, rgba(235, 198, 148, 0.16) 0%, transparent 72%);
+}
+
+/* 5. MAGHRIB — Deep dusk indigo/slate overhead into violet-plum and terracotta-amber horizon */
+.atm-sky-maghrib {
+  background:
+    radial-gradient(ellipse 80% 42% at 50% 92%, rgba(208, 108, 56, 0.56) 0%, rgba(154, 68, 44, 0.36) 40%, rgba(74, 44, 72, 0.18) 68%, transparent 88%),
+    linear-gradient(180deg, #161b34 0%, #2b2646 34%, #573647 62%, #8f4732 84%, #bc6236 100%);
+}
+.atm-maghrib-clouds {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 48% 11% at 24% 76%, rgba(24, 14, 34, 0.52) 0%, rgba(212, 104, 52, 0.16) 72%, transparent 100%),
+    radial-gradient(ellipse 54% 12% at 74% 80%, rgba(26, 14, 34, 0.48) 0%, rgba(220, 114, 58, 0.16) 72%, transparent 100%),
+    radial-gradient(ellipse 72% 10% at 50% 96%, rgba(16, 8, 22, 0.58) 0%, transparent 78%);
+}
+
+/* 6. ISHA — Deep nocturnal obsidian-navy with subtle silver-blue moonlight & ultra-sparse micro-stars */
+.atm-sky-isha {
+  background:
+    radial-gradient(ellipse 82% 36% at 50% 98%, rgba(30, 58, 110, 0.24) 0%, transparent 72%),
+    linear-gradient(180deg, #020612 0%, #050f24 44%, #091836 78%, #0f244c 100%);
+}
+.atm-isha-stars {
+  position: absolute;
+  inset: 0;
+  opacity: 0.78;
+  background-image:
+    radial-gradient(1px 1px at 8% 12%, rgba(230, 240, 255, 0.9), transparent),
+    radial-gradient(1.5px 1.5px at 19% 28%, rgba(215, 232, 255, 0.75), transparent),
+    radial-gradient(1px 1px at 31% 10%, rgba(240, 246, 255, 0.8), transparent),
+    radial-gradient(1px 1px at 42% 24%, rgba(220, 235, 255, 0.6), transparent),
+    radial-gradient(1.5px 1.5px at 56% 16%, rgba(235, 244, 255, 0.85), transparent),
+    radial-gradient(1px 1px at 67% 32%, rgba(210, 228, 255, 0.65), transparent),
+    radial-gradient(1px 1px at 78% 11%, rgba(240, 248, 255, 0.85), transparent),
+    radial-gradient(1.5px 1.5px at 89% 26%, rgba(225, 238, 255, 0.7), transparent),
+    radial-gradient(1px 1px at 14% 46%, rgba(210, 228, 255, 0.55), transparent),
+    radial-gradient(1px 1px at 48% 42%, rgba(225, 238, 255, 0.5), transparent),
+    radial-gradient(1px 1px at 74% 48%, rgba(215, 232, 255, 0.5), transparent),
+    radial-gradient(1px 1px at 93% 44%, rgba(235, 245, 255, 0.65), transparent);
+}
+.atm-isha-moon-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at 82% 16%,
+    rgba(220, 235, 255, 0.22) 0%,
+    rgba(130, 170, 230, 0.08) 20%,
+    transparent 44%
+  );
+}
+
+/* Calibrated lower-mid contrast scrim — leaves upper-center Zuhr sun spot luminous */
+.atm-sky-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: linear-gradient(
+    180deg,
+    rgba(8, 18, 38, 0.14) 0%,
+    rgba(8, 18, 38, 0.34) 32%,
+    rgba(6, 16, 34, 0.62) 62%,
+    rgba(5, 12, 26, 0.78) 100%
+  );
+  opacity: var(--atm-scrim-opacity, 0.26);
+  transition: opacity 4s ease-in-out;
+}
+
+/* --------------------------------------------------------------------------
+   CARD-LEVEL ZUHR & JUMU'AH SUN-SPOT (soft photographic cream-gold orb)
+   -------------------------------------------------------------------------- */
+.atm-card-sunspot {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.atm-card-sun-beams {
+  position: absolute;
+  left: 50%;
+  top: 12%;
+  width: 220%;
+  height: 180%;
+  transform: translate(-50%, -35%);
+  background: radial-gradient(
+    ellipse 52% 48% at 50% 34%,
+    rgba(255, 252, 230, 0.45) 0%,
+    rgba(248, 236, 192, 0.20) 40%,
+    transparent 76%
+  );
+}
+
+.atm-card-sun-corona {
+  position: absolute;
+  left: 50%;
+  top: 12%;
+  width: 210px;
+  height: 210px;
+  transform: translate(-50%, -50%);
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 246, 0.94) 0%,
+    rgba(255, 244, 200, 0.66) 24%,
+    rgba(246, 224, 162, 0.26) 48%,
+    transparent 74%
+  );
+}
+
+.atm-card-sun-disc {
+  position: absolute;
+  left: 50%;
+  top: 12%;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    #ffffff 0%,
+    #fffdf2 56%,
+    #fcebaf 88%,
+    rgba(252, 235, 175, 0.42) 100%
+  );
+  box-shadow:
+    0 0 22px 8px rgba(255, 253, 236, 0.92),
+    0 0 54px 20px rgba(252, 234, 176, 0.54);
+}
+
+.atm-card-sunspot--jumuah .atm-card-sun-disc {
+  box-shadow:
+    0 0 22px 8px rgba(255, 250, 226, 0.94),
+    0 0 56px 20px rgba(243, 217, 164, 0.62);
+}
+
+.atm-card-sun-wisps {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 68% 18% at 18% 42%, rgba(255, 255, 255, 0.20) 0%, transparent 74%),
+    radial-gradient(ellipse 62% 16% at 84% 36%, rgba(255, 255, 255, 0.18) 0%, transparent 74%),
+    radial-gradient(ellipse 74% 18% at 50% 78%, rgba(210, 232, 248, 0.18) 0%, transparent 76%);
+}
+
+.atm-card-sun-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(10, 20, 38, 0.00) 0%,
+    rgba(10, 20, 38, 0.04) 55%,
+    rgba(10, 20, 38, 0.14) 100%
+  );
+}
+
+/* Keep card content cleanly layered above SunSpotLayer */
+.prayer-card-atm > :not(.atm-card-sunspot) {
+  position: relative;
+  z-index: 2;
+}
+
+/* --------------------------------------------------------------------------
+   TWO-BOX DARK FROSTED SUB-PANELS (Translucent charcoal glass letting sky glow through)
+   -------------------------------------------------------------------------- */
+.prayer-frosted-box {
+  position: relative;
+  width: 100%;
+  background: linear-gradient(180deg, rgba(14, 20, 32, 0.60) 0%, rgba(10, 15, 26, 0.68) 100%);
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 8px 24px rgba(2, 8, 22, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.72);
+}
+
+.prayer-card-atm--zuhr .prayer-frosted-box,
+.prayer-card-atm--jumuah .prayer-frosted-box {
+  background: linear-gradient(180deg, rgba(18, 24, 34, 0.72) 0%, rgba(14, 20, 30, 0.78) 100%);
+}
+
+.prayer-card-atm--jumuah .prayer-frosted-box {
+  border-color: rgba(243, 217, 164, 0.24);
+}
+
+.prayer-frosted-divider {
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.02) 0%,
+    rgba(255, 255, 255, 0.18) 50%,
+    rgba(255, 255, 255, 0.02) 100%
+  );
+  flex-shrink: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Frosted Glass Panels & Signature Prayer Card Tints (Reference-Matched Skies)
+   -------------------------------------------------------------------------- */
+.atm-glass-panel {
+  background: var(--atm-card-bg);
+  backdrop-filter: blur(16px) saturate(155%);
+  -webkit-backdrop-filter: blur(16px) saturate(155%);
+  border-color: var(--atm-border);
+  text-shadow: var(--atm-text-shadow);
+  transition: background-color 0.8s ease, border-color 0.8s ease;
+}
+
+.atm-glass-panel-active {
+  background: var(--atm-card-active-bg);
+  backdrop-filter: blur(16px) saturate(175%);
+  -webkit-backdrop-filter: blur(16px) saturate(175%);
+  border-color: var(--atm-border);
+  text-shadow: var(--atm-text-shadow);
+  transition: background-color 0.8s ease, border-color 0.8s ease;
+}
+
+.atm-text-crisp {
+  text-shadow: var(--atm-text-shadow);
+}
+
+.prayer-card-atm {
+  position: relative;
+  overflow: hidden;
+  backdrop-filter: blur(10px) saturate(135%);
+  -webkit-backdrop-filter: blur(10px) saturate(135%);
+  box-shadow: 0 14px 36px rgba(4, 10, 26, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: border-color 0.5s ease, box-shadow 0.5s ease, transform 0.3s ease;
+}
+
+/* 1. FAJR — Midnight obsidian-navy pre-dawn fading subtly to cool navy horizon */
+.prayer-card-atm--fajr {
+  background-color: #07122a;
+  background-image:
+    radial-gradient(ellipse 90% 38% at 50% 98%, rgba(74, 118, 186, 0.34) 0%, rgba(28, 60, 118, 0.16) 52%, transparent 82%),
+    linear-gradient(180deg, #030816 0%, #07132c 48%, #0e2249 84%, #18366a 100%);
+}
+/* 2. SUNRISE — Cool slate-blue overhead into soft warm peach-champagne horizon glow */
+.prayer-card-atm--sunrise {
+  background-color: #3b5578;
+  background-image:
+    radial-gradient(ellipse 84% 44% at 50% 96%, rgba(235, 194, 146, 0.56) 0%, rgba(196, 146, 108, 0.34) 42%, transparent 78%),
+    linear-gradient(180deg, #1b3254 0%, #3d587a 36%, #7d7984 66%, #c69a74 100%);
+}
+/* 3. ZUHR — Pale cream-gold sunlit zenith fading through airy clouds into crisp cerulean sky */
+.prayer-card-atm--zuhr {
+  background-color: #7eb3de;
+  background-image:
+    linear-gradient(180deg, #dedbc6 0%, #d2d9d8 24%, #9cc4e2 56%, #70a8d8 84%, #528bc4 100%);
+  border-color: rgba(255, 250, 232, 0.54);
+}
+/* 4. ASR — Muted slate-grey sky overhead into warm brushed honey-gold afternoon haze */
+.prayer-card-atm--asr {
+  background-color: #6a6864;
+  background-image:
+    radial-gradient(ellipse 80% 48% at 60% 88%, rgba(212, 162, 92, 0.44) 0%, rgba(176, 128, 72, 0.24) 44%, transparent 78%),
+    linear-gradient(180deg, #3e4854 0%, #58626c 34%, #7c7770 62%, #a68052 86%, #b88a4c 100%);
+}
+/* 5. MAGHRIB — Dusk indigo-slate into dusty violet-plum and terracotta/copper sunset amber */
+.prayer-card-atm--maghrib {
+  background-color: #462a42;
+  background-image:
+    radial-gradient(ellipse 86% 46% at 50% 96%, rgba(208, 108, 56, 0.58) 0%, rgba(154, 68, 44, 0.36) 44%, transparent 78%),
+    linear-gradient(180deg, #171c36 0%, #2c2646 36%, #5a3848 64%, #8f4732 86%, #b85f35 100%);
+}
+/* 6. ISHA — Deep nocturnal midnight obsidian-navy with subtle micro-stars overhead */
+.prayer-card-atm--isha {
+  background-color: #050d22;
+  background-image:
+    radial-gradient(1.5px 1.5px at 20% 8%, rgba(235, 244, 255, 0.90), transparent),
+    radial-gradient(1px 1px at 42% 5%, rgba(225, 238, 255, 0.80), transparent),
+    radial-gradient(1px 1px at 66% 10%, rgba(230, 242, 255, 0.78), transparent),
+    radial-gradient(1.5px 1.5px at 84% 7%, rgba(235, 244, 255, 0.85), transparent),
+    radial-gradient(1px 1px at 30% 13%, rgba(220, 236, 255, 0.65), transparent),
+    radial-gradient(1px 1px at 74% 15%, rgba(220, 236, 255, 0.65), transparent),
+    linear-gradient(180deg, #020612 0%, #050f26 48%, #0a1938 84%, #112650 100%);
+}
+/* 7. JUMU'AH — Radiant midday sun-spot sky with subtle champagne-gold border accent */
+.prayer-card-atm--jumuah {
+  background-color: #7caed8;
+  background-image:
+    linear-gradient(180deg, #ded7be 0%, #ccd5d6 26%, #94bcdb 58%, #6c9ec8 84%, #8d8064 115%);
+  border-color: rgba(243, 217, 164, 0.68) !important;
+  box-shadow: 0 0 0 1px rgba(243, 217, 164, 0.24), 0 14px 36px rgba(6, 16, 34, 0.45);
+}
+
+/* Synchronize subtle header glass tint across daytime phases */
+[data-atmosphere="zuhr"] .ios-glass,
+[data-atmosphere="jumuah"] .ios-glass,
+[data-atmosphere="sunrise"] .ios-glass,
+[data-atmosphere="asr"] .ios-glass,
+[data-atmosphere="maghrib"] .ios-glass {
+  background: linear-gradient(135deg, var(--atm-header-glass-bg) 0%, rgba(10, 20, 38, 0.56) 100%);
+  border-color: var(--atm-border);
+}
+
+[data-atmosphere="zuhr"] .liquid-glass-header,
+[data-atmosphere="jumuah"] .liquid-glass-header {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.02) 100%),
+    rgba(10, 18, 34, 0.68);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+[data-atmosphere="zuhr"] .liquid-glass-surface,
+[data-atmosphere="jumuah"] .liquid-glass-surface {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.02) 100%),
+    rgba(10, 18, 34, 0.68);
+}
+
+[data-atmosphere="jumuah"] .ios-glass-active {
+  border-color: rgba(243, 217, 164, 0.66);
+}
+
+/* Content layer stacking */
+.atm-content-layer {
+  position: relative;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atm-sky-layer,
+  .atm-sky-scrim,
+  .atm-glass-panel,
+  .atm-glass-panel-active {
+    transition: none !important;
+  }
+}

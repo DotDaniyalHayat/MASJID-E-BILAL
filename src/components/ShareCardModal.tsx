@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Download, Share2, X, MessageCircle } from 'lucide-react';
 import type { Language } from '../types/timetable';
 
@@ -95,8 +96,16 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ card, language, 
         const img = new Image();
         img.crossOrigin = 'anonymous';
         await new Promise<void>((resolve) => {
+          let triedFallback = false;
           img.onload = () => resolve();
-          img.onerror = () => resolve();
+          img.onerror = () => {
+            if (!triedFallback) {
+              triedFallback = true;
+              img.src = '/assets/logo-mark.webp?v=20261219b';
+            } else {
+              resolve();
+            }
+          };
           img.src = '/assets/logo-mark.png?v=20261219';
         });
         if (img.naturalWidth > 0 && !cancelled) {
@@ -239,24 +248,21 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ card, language, 
     }
   };
 
-  const handleWhatsAppShare = () => {
-    const summaryText = [
-      `*Masjid-e-Bilal — ${card.titleEn}*`,
-      card.arabic,
-      card.textEn,
-      card.textUr,
-      card.reference ? `(${card.reference})` : '',
-      'https://masjidebilal.vercel.app/',
-    ]
-      .filter(Boolean)
-      .join('\n\n');
-    const url = `https://wa.me/?text=${encodeURIComponent(summaryText)}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
-  };
+  const whatsappText = [
+    `*Masjid-e-Bilal — ${card.titleEn}*`,
+    card.arabic,
+    card.textEn,
+    card.textUr,
+    card.reference ? `(${card.reference})` : '',
+    'https://masjidebilal.vercel.app/',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+  const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(whatsappText)}`;
 
-  return (
+  const modalNode = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-3 sm:p-6"
+      className="fixed inset-0 z-[10050] flex items-center justify-center bg-black/75 backdrop-blur-md p-3 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label="Share Islamic Card"
@@ -264,16 +270,17 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ card, language, 
     >
       <div
         className="ios-glass w-full max-w-lg rounded-3xl p-4 sm:p-5 space-y-4 max-h-[92dvh] overflow-y-auto"
+        dir={isUrdu ? 'rtl' : 'ltr'}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <h3 className="font-display text-lg font-bold text-white">
+          <h3 className={`text-lg font-bold text-white ${isUrdu ? 'font-urdu' : 'font-display'}`}>
             {isUrdu ? 'شیئر کارڈ بنائیں' : 'Shareable Islamic Card'}
           </h3>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={isUrdu ? 'بند کریں' : 'Close'}
             className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20 cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -290,7 +297,9 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ card, language, 
           <button
             type="button"
             onClick={handleDownload}
-            className="min-h-[44px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+            className={`min-h-[44px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+              isUrdu ? 'font-urdu' : ''
+            }`}
           >
             <Download className="w-4 h-4" />
             <span>{isUrdu ? 'ڈاؤن لوڈ' : 'Download'}</span>
@@ -298,21 +307,26 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ card, language, 
           <button
             type="button"
             onClick={handleNativeShare}
-            className="min-h-[44px] rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+            className={`min-h-[44px] rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+              isUrdu ? 'font-urdu' : ''
+            }`}
           >
             <Share2 className="w-4 h-4" />
             <span>{isUrdu ? 'شیئر' : 'Share'}</span>
           </button>
-          <button
-            type="button"
-            onClick={handleWhatsAppShare}
+          <a
+            href={whatsappUrl}
+            target="_blank"
+            rel="noopener noreferrer"
             className="min-h-[44px] rounded-xl bg-[#103A8C] hover:bg-[#1746B5] border border-[#60A5FA]/40 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
           >
             <MessageCircle className="w-4 h-4" />
             <span>WhatsApp</span>
-          </button>
+          </a>
         </div>
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
 };

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import type { Language, MonthlyCalendarDay } from '../types/timetable';
-import { MONTH_NAMES_EN, MONTH_NAMES_UR } from '../utils/i18n';
+import { COPY, MONTH_NAMES_EN, MONTH_NAMES_UR } from '../utils/i18n';
 import { getKarachiNow } from '../utils/karachiClock';
 
 interface MonthlyCalendarModalProps {
@@ -16,14 +17,25 @@ export const MonthlyCalendarModal: React.FC<MonthlyCalendarModalProps> = ({
   language,
 }) => {
   const isUrdu = language === 'ur';
-  const karachiNow = getKarachiNow();
-  const [initY, initM] = karachiNow.isoDate.split('-').map(Number);
+  const t = COPY[language];
+  const [todayIso, setTodayIso] = useState(() => getKarachiNow().isoDate);
+  const [initY, initM] = todayIso.split('-').map(Number);
   const [year, setYear] = useState<number>(initY || new Date().getUTCFullYear());
   const [month, setMonth] = useState<number>(initM || new Date().getUTCMonth() + 1);
   const [days, setDays] = useState<MonthlyCalendarDay[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [showAzan, setShowAzan] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setTodayIso(getKarachiNow().isoDate);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
 
   useEffect(() => {
     if (!open) return;
@@ -59,35 +71,40 @@ export const MonthlyCalendarModal: React.FC<MonthlyCalendarModalProps> = ({
 
   const monthLabel = isUrdu ? MONTH_NAMES_UR[month - 1] : MONTH_NAMES_EN[month - 1];
 
-  return (
+  const modalNode = (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#040E22]/75 backdrop-blur-sm p-0 sm:p-4"
+      className="fixed inset-0 z-[10050] flex items-end sm:items-center justify-center bg-[#040E22]/75 backdrop-blur-sm p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Monthly Prayer Calendar"
+      aria-label={isUrdu ? 'ماہانہ نماز کیلنڈر' : 'Monthly Prayer Calendar'}
       onClick={onClose}
     >
       <div
         className="w-full sm:max-w-5xl max-h-[90dvh] flex flex-col rounded-t-3xl sm:rounded-2xl ios-glass border border-[#93C5FD]/30 shadow-2xl overflow-hidden"
+        dir={isUrdu ? 'rtl' : 'ltr'}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 bg-[#103A8C]/80 border-b border-white/10">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2" dir="ltr">
             <button
               type="button"
               onClick={() => stepMonth(-1)}
-              aria-label="Previous month"
+              aria-label={isUrdu ? 'پچھلا مہینہ' : 'Previous month'}
               className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <h2 className="font-display text-base sm:text-lg font-bold text-white min-w-[140px] text-center">
+            <h2
+              className={`text-base sm:text-lg font-bold text-white min-w-[140px] text-center ${
+                isUrdu ? 'font-urdu' : 'font-display'
+              }`}
+            >
               {monthLabel} {year}
             </h2>
             <button
               type="button"
               onClick={() => stepMonth(1)}
-              aria-label="Next month"
+              aria-label={isUrdu ? 'اگلا مہینہ' : 'Next month'}
               className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer"
             >
               <ChevronRight className="w-4 h-4" />
@@ -102,14 +119,20 @@ export const MonthlyCalendarModal: React.FC<MonthlyCalendarModalProps> = ({
                 showAzan
                   ? 'bg-[#2563EB] text-white border-[#93C5FD]/50'
                   : 'bg-white/10 text-[#DBEAFE] border-white/15'
-              }`}
+              } ${isUrdu ? 'font-urdu' : ''}`}
             >
-              {showAzan ? 'Showing Azan / Start' : 'Showing Jamaat'}
+              {showAzan
+                ? isUrdu
+                  ? 'اذان / آغاز کے اوقات'
+                  : 'Showing Azan / Start'
+                : isUrdu
+                  ? 'جماعت کے اوقات'
+                  : 'Showing Jamaat'}
             </button>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close calendar"
+              aria-label={t.close}
               className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer"
             >
               <X className="w-5 h-5" />
@@ -119,53 +142,65 @@ export const MonthlyCalendarModal: React.FC<MonthlyCalendarModalProps> = ({
 
         <div className="flex-1 overflow-auto">
           {loading && (
-            <div className="py-12 text-center text-sm text-[#BFDBFE]">
-              Loading monthly prayer calendar...
+            <div className={`py-12 text-center text-sm text-[#BFDBFE] ${isUrdu ? 'font-urdu' : ''}`}>
+              {isUrdu ? 'ماہانہ کیلنڈر لوڈ ہو رہا ہے...' : 'Loading monthly prayer calendar...'}
             </div>
           )}
           {error && <div className="py-10 text-center text-sm text-blue-200">{error}</div>}
           {!loading && !error && (
-            <table className="w-full text-left border-collapse text-xs sm:text-sm min-w-[680px]">
+            <table
+              className={`w-full border-collapse text-xs sm:text-sm min-w-[680px] ${
+                isUrdu ? 'text-right' : 'text-left'
+              }`}
+            >
               <thead className="sticky top-0 bg-[#0B1F45] text-[#93C5FD] border-b border-white/15">
-                <tr>
-                  <th className="py-3 px-3">Date</th>
-                  <th className="py-3 px-3">Hijri</th>
-                  <th className="py-3 px-3">Fajr</th>
-                  <th className="py-3 px-3">Sunrise</th>
-                  <th className="py-3 px-3">Zuhr</th>
-                  <th className="py-3 px-3">Asr</th>
-                  <th className="py-3 px-3">Maghrib</th>
-                  <th className="py-3 px-3">Isha</th>
+                <tr className={isUrdu ? 'font-urdu' : ''}>
+                  <th className="py-3 px-3">{t.dateCol}</th>
+                  <th className="py-3 px-3">{isUrdu ? 'ہجری' : 'Hijri'}</th>
+                  <th className="py-3 px-3">{t.fajrCol}</th>
+                  <th className="py-3 px-3">{isUrdu ? 'طلوعِ آفتاب' : 'Sunrise'}</th>
+                  <th className="py-3 px-3 text-[#E8F5FF] bg-[#1672c8]/35">
+                    {isUrdu ? 'ظہر' : 'Zuhr'}
+                  </th>
+                  <th className="py-3 px-3">{t.asrCol}</th>
+                  <th className="py-3 px-3">{isUrdu ? 'مغرب' : 'Maghrib'}</th>
+                  <th className="py-3 px-3">{t.ishaCol}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/10">
                 {days.map((d) => {
-                  const isToday = d.dateIso === karachiNow.isoDate;
+                  const isToday = d.dateIso === todayIso;
                   return (
                     <tr
                       key={d.dateIso}
                       className={isToday ? 'bg-[#2563EB]/30 font-semibold' : 'hover:bg-white/5'}
                     >
-                      <td className="py-2.5 px-3 text-white font-mono-tabular">
+                      <td className="py-2.5 px-3 text-white font-mono-tabular whitespace-nowrap">
                         {String(d.day).padStart(2, '0')} <span className="text-[#93C5FD]">{d.weekday}</span>
                       </td>
                       <td className="py-2.5 px-3 text-[#BFDBFE]">
-                        {d.hijriDay ? `${d.hijriDay} ${d.hijriMonthEn}` : '—'}
+                        {d.hijriDay
+                          ? isUrdu && d.hijriMonthAr
+                            ? `${d.hijriDay} ${d.hijriMonthAr}`
+                            : `${d.hijriDay} ${d.hijriMonthEn}`
+                          : '—'}
                       </td>
-                      <td className="py-2.5 px-3 font-mono-tabular text-white">
+                      <td className="py-2.5 px-3 font-mono-tabular text-white whitespace-nowrap" dir="ltr">
                         {showAzan ? d.fajrAzan : d.fajrJamaat}
                       </td>
-                      <td className="py-2.5 px-3 font-mono-tabular text-[#93C5FD]">{d.sunrise}</td>
-                      <td className="py-2.5 px-3 font-mono-tabular text-white">
+                      <td className="py-2.5 px-3 font-mono-tabular text-[#93C5FD] whitespace-nowrap" dir="ltr">
+                        {d.sunrise}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono-tabular text-[#E8F5FF] bg-[#1672c8]/20 whitespace-nowrap" dir="ltr">
                         {showAzan ? d.dhuhrAzan : d.zuhrJamaat}
                       </td>
-                      <td className="py-2.5 px-3 font-mono-tabular text-white">
+                      <td className="py-2.5 px-3 font-mono-tabular text-white whitespace-nowrap" dir="ltr">
                         {showAzan ? d.asrAzan : d.asrJamaat}
                       </td>
-                      <td className="py-2.5 px-3 font-mono-tabular text-white">
+                      <td className="py-2.5 px-3 font-mono-tabular text-white whitespace-nowrap" dir="ltr">
                         {showAzan ? d.maghribAzan : d.maghribJamaat}
                       </td>
-                      <td className="py-2.5 px-3 font-mono-tabular text-white">
+                      <td className="py-2.5 px-3 font-mono-tabular text-white whitespace-nowrap" dir="ltr">
                         {showAzan ? d.ishaAzan : d.ishaJamaat}
                       </td>
                     </tr>
@@ -178,4 +213,6 @@ export const MonthlyCalendarModal: React.FC<MonthlyCalendarModalProps> = ({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
 };

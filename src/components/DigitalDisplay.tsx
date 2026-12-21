@@ -6,14 +6,22 @@ import {
   getActivePrayerState,
   getKarachiNow,
 } from '../utils/karachiClock';
+import { PrayerCard } from './PrayerCard';
+import type { AtmosphereResolution } from '../utils/prayerAtmosphere';
 
 interface DigitalDisplayProps {
   data: TimetablePayload;
+  atmosphere?: AtmosphereResolution;
   onExit: () => void;
   onRefresh: () => void;
 }
 
-export const DigitalDisplay: React.FC<DigitalDisplayProps> = ({ data, onExit, onRefresh }) => {
+export const DigitalDisplay: React.FC<DigitalDisplayProps> = ({
+  data,
+  atmosphere,
+  onExit,
+  onRefresh,
+}) => {
   const [clock, setClock] = useState(() => getKarachiNow());
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -76,13 +84,11 @@ export const DigitalDisplay: React.FC<DigitalDisplayProps> = ({ data, onExit, on
 
   return (
     <div
-      className="min-h-dvh w-full flex flex-col justify-between p-4 sm:p-8 text-white overflow-hidden select-none"
-      style={{
-        background: 'radial-gradient(circle at 50% 0%, #1746B5 0%, #071A3D 55%, #030A18 100%)',
-      }}
+      className="min-h-dvh w-full flex flex-col justify-between p-4 sm:p-8 text-white overflow-hidden select-none atm-text-crisp"
+      data-atmosphere-phase={atmosphere?.phase || 'live'}
     >
       {/* Top Bar: 3 equal columns — Left live clock, Center stacked logo above name, Right dates */}
-      <header className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 items-center gap-3 sm:gap-4 border-b border-[#93C5FD]/25 pb-3.5 lg:pb-4">
+      <header className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 items-center gap-3 sm:gap-4 border-b border-white/25 pb-3.5 lg:pb-4">
         {/* LEFT SECTION: Live Pakistan Digital Clock */}
         <div className="order-2 lg:order-1 min-w-0 justify-self-center sm:justify-self-start text-center sm:text-left">
           <div className="font-mono-tabular text-3xl sm:text-4xl lg:text-4xl xl:text-5xl 2xl:text-6xl font-bold text-white leading-none tracking-tight whitespace-nowrap">
@@ -129,7 +135,7 @@ export const DigitalDisplay: React.FC<DigitalDisplayProps> = ({ data, onExit, on
       </header>
 
       {/* Center Next Prayer Countdown Banner */}
-      <div className="my-5 ios-glass-active rounded-3xl px-6 sm:px-10 py-5 sm:py-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div className="my-5 ios-glass-active atm-glass-panel-active rounded-3xl px-6 sm:px-10 py-5 sm:py-6 flex flex-col sm:flex-row items-center justify-between gap-4 border">
         <div>
           <div className="text-xs sm:text-sm uppercase tracking-[0.2em] text-[#DBEAFE] font-semibold">
             {countdown.isTomorrow ? 'Next Prayer (Tomorrow)' : 'Next Prayer'}
@@ -153,54 +159,109 @@ export const DigitalDisplay: React.FC<DigitalDisplayProps> = ({ data, onExit, on
         </div>
       </div>
 
-      {/* Large Prayer Schedule Grid */}
+      {/* Large Prayer Schedule Grid — Unified Two-Box Dark Frosted Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 flex-1 items-stretch">
         {data.prayers.map((p) => {
           const isNext = countdown.nextPrayer?.key === p.key;
           const isCurrent = activeState.activePrayer?.key === p.key;
+          const borderClass = isNext
+            ? 'border-[#DBEAFE] ring-1 ring-[#DBEAFE]/55 shadow-2xl'
+            : isCurrent
+              ? 'border-[#93C5FD]/85 shadow-xl'
+              : 'border-white/25';
+
+          const arabicColorByKey: Record<string, string> = {
+            fajr: 'text-[#9FC5FF]',
+            zuhr: 'text-[#B6D8FF]',
+            asr: 'text-[#F0C97D]',
+            maghrib: 'text-[#F49D76]',
+            isha: 'text-[#95BAFF]',
+          };
+
           return (
-            <div
+            <PrayerCard
               key={p.key}
-              className={`rounded-3xl p-4 sm:p-6 flex flex-col items-center justify-center text-center gap-2 border ${
-                isNext
-                  ? 'bg-[#2563EB] border-[#DBEAFE] shadow-2xl'
-                  : isCurrent
-                    ? 'bg-[#103A8C] border-[#93C5FD]/80'
-                    : 'bg-[#0B1F45]/80 border-[#60A5FA]/25'
-              }`}
-            >
-              <div className="font-arabic text-2xl sm:text-3xl text-[#DBEAFE]" dir="rtl" lang="ar">
-                {p.nameAr}
-              </div>
-              <div className="text-lg sm:text-xl font-bold text-white uppercase tracking-wider">
-                {p.nameEn}
-              </div>
-              <div className="font-mono-tabular text-2xl sm:text-4xl font-bold text-white mt-1">
-                {p.time12}
-              </div>
-              <div className="text-xs text-[#BFDBFE] mt-1">
-                Ends: {p.endTime12}
-              </div>
-            </div>
+              atmosphereKey={p.key}
+              showSunSpot={p.key === 'zuhr'}
+              size="tv"
+              borderClassName={borderClass}
+              topContent={
+                <>
+                  <div
+                    className={`font-arabic text-2xl sm:text-3xl xl:text-4xl leading-snug ${
+                      arabicColorByKey[p.key] || 'text-[#B9DBFF]'
+                    }`}
+                    dir="rtl"
+                    lang="ar"
+                  >
+                    {p.nameAr}
+                  </div>
+                  <div className="text-xl sm:text-2xl xl:text-3xl font-bold text-white tracking-wide mt-1">
+                    {p.nameEn}
+                  </div>
+                </>
+              }
+              bottomContent={
+                <>
+                  <div className="text-[11px] sm:text-xs uppercase tracking-[0.16em] text-[#CBD5E1] font-medium">
+                    Jamaat
+                  </div>
+                  <div
+                    className="font-mono-tabular text-2xl sm:text-3xl xl:text-[2.15rem] 2xl:text-4xl font-bold text-white mt-1 whitespace-nowrap tracking-tight"
+                    dir="ltr"
+                  >
+                    {p.time12}
+                  </div>
+                  <div className="text-[11px] sm:text-xs text-[#CBD5E1]/90 mt-1.5 leading-snug">
+                    {p.key === 'zuhr'
+                      ? `Fixed year-round · Ends: ${p.endTime12}`
+                      : `Ends: ${p.endTime12}`}
+                  </div>
+                </>
+              }
+            />
           );
         })}
 
-        {/* Sunrise + Jumu'ah Panel */}
-        <div className="rounded-3xl p-4 sm:p-6 flex flex-col items-center justify-center text-center gap-3 bg-[#0B1F45]/80 border border-[#60A5FA]/25">
-          <div>
-            <div className="text-xs uppercase tracking-widest text-[#93C5FD] font-semibold">Sunrise</div>
-            <div className="font-mono-tabular text-2xl sm:text-3xl font-bold text-white mt-0.5">
-              {data.qazaConfig?.astronomicalSnapshot?.sunrise12 || '—'}
-            </div>
-          </div>
-          <div className="w-12 h-px bg-[#93C5FD]/30" />
-          <div>
-            <div className="text-xs uppercase tracking-widest text-[#93C5FD] font-semibold">Jumu'ah</div>
-            <div className="font-mono-tabular text-2xl sm:text-3xl font-bold text-[#DBEAFE] mt-0.5">
-              {data.jumuah.time12 || '1:30 PM'}
-            </div>
-          </div>
-        </div>
+        {/* Sunrise + Jumu'ah Panel — Matching Two-Box Dark Frosted Symmetry */}
+        <PrayerCard
+          atmosphereKey={atmosphere?.phase === 'jumuah' ? 'jumuah' : 'sunrise'}
+          showSunSpot={atmosphere?.phase === 'jumuah'}
+          size="tv"
+          borderClassName="border-white/25"
+          topContent={
+            <>
+              <div className="font-arabic text-xl sm:text-2xl text-[#F5DFB0] leading-snug" dir="rtl" lang="ar">
+                الشروق
+              </div>
+              <div className="text-[11px] sm:text-xs uppercase tracking-[0.18em] text-[#E2ECFF] font-semibold mt-0.5">
+                Sunrise
+              </div>
+              <div
+                className="font-mono-tabular text-2xl sm:text-3xl xl:text-[2.1rem] 2xl:text-4xl font-bold text-white mt-1 whitespace-nowrap tracking-tight"
+                dir="ltr"
+              >
+                {data.qazaConfig?.astronomicalSnapshot?.sunrise12 || '—'}
+              </div>
+            </>
+          }
+          bottomContent={
+            <>
+              <div className="text-[11px] sm:text-xs uppercase tracking-[0.18em] text-[#F3D9A4] font-semibold">
+                Jumu'ah
+              </div>
+              <div
+                className="font-mono-tabular text-2xl sm:text-3xl xl:text-[2.1rem] 2xl:text-4xl font-bold text-white mt-1.5 whitespace-nowrap tracking-tight"
+                dir="ltr"
+              >
+                {data.jumuah.time12 || '1:30 PM'}
+              </div>
+              <div className="text-[11px] sm:text-xs text-[#CBD5E1]/90 mt-1.5 whitespace-nowrap">
+                Friday Prayer
+              </div>
+            </>
+          }
+        />
       </div>
 
       {/* Bottom Ticker + Minimal Controls */}
