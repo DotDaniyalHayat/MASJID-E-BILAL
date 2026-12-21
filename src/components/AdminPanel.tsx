@@ -565,7 +565,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
 
   if (!authChecked) {
     return (
-      <div className="min-h-dvh islamic-lattice-bg flex items-center justify-center p-4">
+      <div className="admin-light-surface min-h-dvh bg-[#EFF4FB] text-[#0B1F45] flex items-center justify-center p-4">
         <div className="w-8 h-8 rounded-full border-2 border-[#1746B5]/20 border-t-[#1746B5] animate-spin" />
       </div>
     );
@@ -574,7 +574,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
   // LOGIN VIEW
   if (!authenticated) {
     return (
-      <div className="min-h-dvh islamic-lattice-bg flex flex-col justify-center items-center p-4">
+      <div className="admin-light-surface min-h-dvh bg-[#EFF4FB] text-[#0B1F45] flex flex-col justify-center items-center p-4">
         <div className="w-full max-w-md rounded-2xl bg-white border border-[#1746B5]/12 shadow-lg p-6 sm:p-8 space-y-6">
           <div className="flex items-center justify-between">
             <button
@@ -773,7 +773,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
   ];
 
   return (
-    <div className="min-h-dvh islamic-lattice-bg pb-12">
+    <div className="admin-light-surface min-h-dvh bg-[#EFF4FB] text-[#0B1F45] pb-12">
       {/* Top Admin Header */}
       <header className="sticky top-0 z-30 bg-[#1746B5] text-[#F8FBFF] border-b border-[#60A5FA]/30">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
@@ -819,8 +819,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                 onClick={() => setActiveTab(tab.id)}
                 className={`min-h-[40px] px-3.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
                   activeTab === tab.id
-                    ? 'bg-[#60A5FA] text-[#103A8C]'
-                    : 'text-[#F8FBFF]/80 hover:bg-white/10'
+                    ? 'bg-white text-[#103A8C] shadow-sm'
+                    : 'text-white/90 hover:bg-white/15'
                 }`}
               >
                 {tab.icon}
@@ -945,7 +945,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                             [prayer.key]: e.target.value,
                           }))
                         }
-                        className="min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm font-mono-tabular"
+                        className="min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm font-mono-tabular text-[#0B1F45]"
                       />
                       <button
                         type="button"
@@ -1044,7 +1044,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
               </label>
 
               <div>
-                <label className="block text-xs font-semibold mb-1">
+                <label className="block text-xs font-semibold text-[#0B1F45] mb-1">
                   Congregation Offset After Sunset (minutes)
                 </label>
                 <input
@@ -1053,40 +1053,40 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                   max={60}
                   value={maghribOffset}
                   onChange={(e) => setMaghribOffset(Number(e.target.value))}
-                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm font-mono-tabular"
+                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm font-mono-tabular text-[#0B1F45]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold mb-1">City</label>
+                <label className="block text-xs font-semibold text-[#0B1F45] mb-1">City</label>
                 <input
                   type="text"
                   value={karachiCity}
                   onChange={(e) => setKarachiCity(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold mb-1">Country</label>
+                <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Country</label>
                 <input
                   type="text"
                   value={karachiCountry}
                   onChange={(e) => setKarachiCountry(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
                 />
               </div>
 
               {!maghribAuto && (
                 <div>
-                  <label className="block text-xs font-semibold mb-1">
+                  <label className="block text-xs font-semibold text-[#0B1F45] mb-1">
                     Manual Maghrib Time
                   </label>
                   <input
                     type="time"
                     value={maghribManual}
                     onChange={(e) => setMaghribManual(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm font-mono-tabular"
+                    className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm font-mono-tabular text-[#0B1F45]"
                   />
                 </div>
               )}
@@ -1186,7 +1186,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold mb-1">
+                    <label className="block text-xs font-semibold text-[#0B1F45] mb-1">
                       Jurisprudential Policy
                     </label>
                     <select
@@ -1196,7 +1196,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                         setQazaPolicy(nextPolicy);
                         setZuhrEndRule(nextPolicy === 'hanafi' ? 'asr_hanafi' : 'asr_standard');
                       }}
-                      className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+                      className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
                     >
                       <option value="hanafi">Hanafi Fiqh (Default for Masjid-e-Bilal)</option>
                       <option value="standard">Standard / Jamhur Fiqh (Shafi&apos;i, Maliki, Hanbali)</option>
@@ -1204,7 +1204,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold mb-1">
+                    <label className="block text-xs font-semibold text-[#0B1F45] mb-1">
                       Zuhr Ending & Qaza Rule
                     </label>
                     <select
@@ -1212,7 +1212,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                       onChange={(e) =>
                         setZuhrEndRule(e.target.value as 'asr_hanafi' | 'asr_standard')
                       }
-                      className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+                      className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
                     >
                       <option value="asr_hanafi">
                         Hanafi Asr Start (Mithl Thani · 2x Shadow)
@@ -1224,7 +1224,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold mb-1">
+                    <label className="block text-xs font-semibold text-[#0B1F45] mb-1">
                       Isha Ending & Qaza Rule
                     </label>
                     <select
@@ -1234,7 +1234,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                           e.target.value as 'subh_sadiq' | 'islamic_midnight' | 'first_third',
                         )
                       }
-                      className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+                      className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
                     >
                       <option value="subh_sadiq">
                         Subh Sadiq (Next Fajr Start — Hanafi Qaza Boundary)
@@ -1247,7 +1247,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold mb-1">
+                    <label className="block text-xs font-semibold text-[#0B1F45] mb-1">
                       Approaching-End Warning Threshold (minutes, 0–90)
                     </label>
                     <input
@@ -1256,7 +1256,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                       max={90}
                       value={qazaWarnMin}
                       onChange={(e) => setQazaWarnMin(Number(e.target.value))}
-                      className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm font-mono-tabular"
+                      className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm font-mono-tabular text-[#0B1F45]"
                     />
                   </div>
                 </div>
@@ -1270,7 +1270,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold mb-1">
+                  <label className="block text-xs font-semibold text-[#0B1F45] mb-1">
                     Religious Authority Verification Note (Optional)
                   </label>
                   <input
@@ -1278,7 +1278,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                     value={authorityNote}
                     onChange={(e) => setAuthorityNote(e.target.value)}
                     placeholder="e.g., Ending times verified under Hanafi jurisprudence by Masjid Imam."
-                    className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+                    className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
                   />
                 </div>
               </div>
@@ -1404,7 +1404,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                             [prayer.key]: e.target.value,
                           }))
                         }
-                        className="min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm font-mono-tabular"
+                        className="min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm font-mono-tabular text-[#0B1F45]"
                       />
                       {(prayer.isEndOverridden || manualEndInputs[prayer.key]) && (
                         <button
@@ -1453,30 +1453,30 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Bayan Starts</label>
+                  <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Bayan Starts</label>
                   <input
                     type="time"
                     value={bayanTime}
                     onChange={(e) => setBayanTime(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm font-mono-tabular"
+                    className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm font-mono-tabular text-[#0B1F45]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Khutbah Starts</label>
+                  <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Khutbah Starts</label>
                   <input
                     type="time"
                     value={khutbahTime}
                     onChange={(e) => setKhutbahTime(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm font-mono-tabular"
+                    className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm font-mono-tabular text-[#0B1F45]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Jumu'ah Prayer</label>
+                  <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Jumu'ah Prayer</label>
                   <input
                     type="time"
                     value={jumuahTime}
                     onChange={(e) => setJumuahTime(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm font-mono-tabular"
+                    className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm font-mono-tabular text-[#0B1F45]"
                   />
                 </div>
               </div>
@@ -1494,25 +1494,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
               </label>
 
               <div>
-                <label className="block text-xs font-semibold mb-1">Note (English)</label>
+                <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Note (English)</label>
                 <input
                   type="text"
                   value={jumuahNoteEn}
                   onChange={(e) => setJumuahNoteEn(e.target.value)}
                   placeholder="e.g., Khutbah starts at 1:15 PM"
-                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold mb-1">Note (Urdu / اردو)</label>
+                <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Note (Urdu / اردو)</label>
                 <input
                   type="text"
                   dir="rtl"
                   value={jumuahNoteUr}
                   onChange={(e) => setJumuahNoteUr(e.target.value)}
                   placeholder="مثال: خطبہ جمعہ 1:15 بجے شروع ہوگا"
-                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm font-urdu"
+                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm font-urdu text-[#0B1F45]"
                 />
               </div>
 
@@ -1551,56 +1551,56 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Eid Type</label>
+                  <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Eid Type</label>
                   <select
                     value={eidType}
                     onChange={(e) => setEidType(e.target.value as 'fitr' | 'adha')}
-                    className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+                    className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
                   >
                     <option value="fitr">Eid-ul-Fitr</option>
                     <option value="adha">Eid-ul-Adha</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Eid Prayer Time</label>
+                  <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Eid Prayer Time</label>
                   <input
                     type="time"
                     value={eidTime}
                     onChange={(e) => setEidTime(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm font-mono-tabular"
+                    className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm font-mono-tabular text-[#0B1F45]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold mb-1">Eid Date Label</label>
+                <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Eid Date Label</label>
                 <input
                   type="text"
                   value={eidDate}
                   onChange={(e) => setEidDate(e.target.value)}
                   placeholder="e.g., 1st Shawwal · Wednesday"
-                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold mb-1">Additional Info (English)</label>
+                <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Additional Info (English)</label>
                 <input
                   type="text"
                   value={eidNoteEn}
                   onChange={(e) => setEidNoteEn(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold mb-1">Additional Info (Urdu)</label>
+                <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Additional Info (Urdu)</label>
                 <input
                   type="text"
                   dir="rtl"
                   value={eidNoteUr}
                   onChange={(e) => setEidNoteUr(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm font-urdu"
+                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm font-urdu text-[#0B1F45]"
                 />
               </div>
 
@@ -1667,28 +1667,28 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
               {hijriManualEnabled && (
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold mb-1">Hijri Day (1-30)</label>
+                    <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Hijri Day (1-30)</label>
                     <input
                       type="number"
                       min={1}
                       max={30}
                       value={hijriManualDay}
                       onChange={(e) => setHijriManualDay(e.target.value)}
-                      className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+                      className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold mb-1">Month (English)</label>
+                    <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Month (English)</label>
                     <input
                       type="text"
                       value={hijriManualMonthEn}
                       onChange={(e) => setHijriManualMonthEn(e.target.value)}
                       placeholder="e.g., Jumada al-Ula"
-                      className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+                      className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold mb-1">Month (Arabic)</label>
+                    <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Month (Arabic)</label>
                     <input
                       type="text"
                       dir="rtl"
@@ -1696,17 +1696,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                       onChange={(e) => setHijriManualMonthAr(e.target.value)}
                       lang="ar"
                       placeholder="جمادى الأولى"
-                      className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm font-arabic"
+                      className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm font-arabic text-[#0B1F45]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold mb-1">Hijri Year</label>
+                    <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Hijri Year</label>
                     <input
                       type="number"
                       value={hijriManualYear}
                       onChange={(e) => setHijriManualYear(e.target.value)}
                       placeholder="1448"
-                      className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+                      className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
                     />
                   </div>
                 </div>
@@ -1744,11 +1744,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
               </h2>
 
               <div>
-                <label className="block text-xs font-semibold mb-1">Category</label>
+                <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Category</label>
                 <select
                   value={annCategory}
                   onChange={(e) => setAnnCategory(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
                 >
                   <option value="important">Important Announcement</option>
                   <option value="emergency">Emergency Announcement</option>
@@ -1767,89 +1767,89 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
               </div>
 
               <div>
-                <label className="block text-xs font-semibold mb-1">Title (English)</label>
+                <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Title (English)</label>
                 <input
                   type="text"
                   required
                   value={annTitleEn}
                   onChange={(e) => setAnnTitleEn(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold mb-1">Title (Urdu / اردو)</label>
+                <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Title (Urdu / اردو)</label>
                 <input
                   type="text"
                   dir="rtl"
                   value={annTitleUr}
                   onChange={(e) => setAnnTitleUr(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm font-urdu"
+                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm font-urdu text-[#0B1F45]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold mb-1">Message (English)</label>
+                <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Message (English)</label>
                 <textarea
                   required
                   rows={3}
                   value={annBodyEn}
                   onChange={(e) => setAnnBodyEn(e.target.value)}
-                  className="w-full rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] p-3 text-sm"
+                  className="w-full rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] p-3 text-sm text-[#0B1F45]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold mb-1">Message (Urdu / اردو)</label>
+                <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Message (Urdu / اردو)</label>
                 <textarea
                   rows={3}
                   dir="rtl"
                   value={annBodyUr}
                   onChange={(e) => setAnnBodyUr(e.target.value)}
-                  className="w-full rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] p-3 text-sm font-urdu"
+                  className="w-full rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] p-3 text-sm font-urdu text-[#0B1F45]"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Start Date</label>
+                  <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Start Date</label>
                   <input
                     type="date"
                     value={annStartDate}
                     onChange={(e) => setAnnStartDate(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-2.5 text-xs"
+                    className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-2.5 text-xs text-[#0B1F45]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Expiry Date</label>
+                  <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Expiry Date</label>
                   <input
                     type="date"
                     value={annExpiryDate}
                     onChange={(e) => setAnnExpiryDate(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-2.5 text-xs"
+                    className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-2.5 text-xs text-[#0B1F45]"
                   />
                 </div>
               </div>
 
-              <label className="flex items-center gap-2.5 cursor-pointer">
+              <label className="flex items-center gap-2.5 text-[#0B1F45] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={annPublished}
                   onChange={(e) => setAnnPublished(e.target.checked)}
                   className="w-4 h-4 accent-[#1746B5]"
                 />
-                <span className="text-sm">Publish on public homepage</span>
+                <span className="text-sm text-[#0B1F45]">Publish on public homepage</span>
               </label>
 
               {annPublished && (
-                <label className="flex items-center gap-2.5 cursor-pointer">
+                <label className="flex items-center gap-2.5 text-[#0B1F45] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={annSendPush}
                     onChange={(e) => setAnnSendPush(e.target.checked)}
                     className="w-4 h-4 accent-[#1746B5]"
                   />
-                  <span className="text-sm">Dispatch browser alert to subscribed visitors</span>
+                  <span className="text-sm text-[#0B1F45]">Dispatch browser alert to subscribed visitors</span>
                 </label>
               )}
 
@@ -1864,7 +1864,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                   <button
                     type="button"
                     onClick={resetAnnouncementForm}
-                    className="min-h-[44px] px-4 rounded-xl border text-sm cursor-pointer"
+                    className="min-h-[44px] px-4 rounded-xl border border-[#1746B5]/25 bg-white text-sm font-medium text-[#1746B5] hover:bg-[#DBEAFE] cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -1940,17 +1940,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
               Change Administrator Password
             </h2>
             <div>
-              <label className="block text-xs font-semibold mb-1">Current Password</label>
+              <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Current Password</label>
               <input
                 type="password"
                 required
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+                className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">
+              <label className="block text-xs font-semibold text-[#0B1F45] mb-1">
                 New Password (minimum 8 characters)
               </label>
               <input
@@ -1959,7 +1959,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                 minLength={8}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+                className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
               />
             </div>
             <button

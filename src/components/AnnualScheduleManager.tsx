@@ -629,7 +629,7 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
               className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 items-end"
             >
               <div>
-                <label htmlFor="sched-new-month" className="block text-xs font-semibold mb-1">
+                <label htmlFor="sched-new-month" className="block text-xs font-semibold text-[#0B1F45] mb-1">
                   Month
                 </label>
                 <select
@@ -640,7 +640,7 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
                     setNewMonth(m);
                     if (newDay > MAX_DAYS_BY_MONTH[m - 1]) setNewDay(MAX_DAYS_BY_MONTH[m - 1]);
                   }}
-                  className="w-full min-h-[42px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-2.5 text-sm"
+                  className="w-full min-h-[42px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-2.5 text-sm text-[#0B1F45]"
                 >
                   {MONTH_NAMES_EN.map((m, i) => (
                     <option key={m} value={i + 1}>
@@ -650,7 +650,7 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
                 </select>
               </div>
               <div>
-                <label htmlFor="sched-new-day" className="block text-xs font-semibold mb-1">
+                <label htmlFor="sched-new-day" className="block text-xs font-semibold text-[#0B1F45] mb-1">
                   Day
                 </label>
                 <input
@@ -660,11 +660,11 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
                   max={MAX_DAYS_BY_MONTH[newMonth - 1]}
                   value={newDay}
                   onChange={(e) => setNewDay(Number(e.target.value))}
-                  className="w-full min-h-[42px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+                  className="w-full min-h-[42px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
                 />
               </div>
               <div>
-                <label htmlFor="sched-new-fajr" className="block text-xs font-semibold mb-1">
+                <label htmlFor="sched-new-fajr" className="block text-xs font-semibold text-[#0B1F45] mb-1">
                   Fajr
                 </label>
                 <input
@@ -672,11 +672,11 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
                   type="time"
                   value={newFajr}
                   onChange={(e) => setNewFajr(e.target.value)}
-                  className="w-full min-h-[42px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-2.5 text-sm font-mono-tabular"
+                  className="w-full min-h-[42px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-2.5 text-sm font-mono-tabular text-[#0B1F45]"
                 />
               </div>
               <div>
-                <label htmlFor="sched-new-asr" className="block text-xs font-semibold mb-1">
+                <label htmlFor="sched-new-asr" className="block text-xs font-semibold text-[#0B1F45] mb-1">
                   Asr
                 </label>
                 <input
@@ -684,11 +684,11 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
                   type="time"
                   value={newAsr}
                   onChange={(e) => setNewAsr(e.target.value)}
-                  className="w-full min-h-[42px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-2.5 text-sm font-mono-tabular"
+                  className="w-full min-h-[42px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-2.5 text-sm font-mono-tabular text-[#0B1F45]"
                 />
               </div>
               <div>
-                <label htmlFor="sched-new-isha" className="block text-xs font-semibold mb-1">
+                <label htmlFor="sched-new-isha" className="block text-xs font-semibold text-[#0B1F45] mb-1">
                   Isha
                 </label>
                 <input
@@ -696,7 +696,7 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
                   type="time"
                   value={newIsha}
                   onChange={(e) => setNewIsha(e.target.value)}
-                  className="w-full min-h-[42px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-2.5 text-sm font-mono-tabular"
+                  className="w-full min-h-[42px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-2.5 text-sm font-mono-tabular text-[#0B1F45]"
                 />
               </div>
               <button
@@ -725,7 +725,7 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search date or time..."
                     aria-label="Search annual schedule"
-                    className="w-full min-h-[38px] pl-8 pr-3 rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] text-xs"
+                    className="w-full min-h-[38px] pl-8 pr-3 rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] text-xs text-[#0B1F45]"
                   />
                 </div>
                 <select
@@ -788,7 +788,7 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
                                         day: Math.min(d.day, MAX_DAYS_BY_MONTH[m - 1]),
                                       }));
                                     }}
-                                    className="rounded-lg border border-[#1746B5]/25 bg-white px-2 py-1 text-xs"
+                                    className="rounded-lg border border-[#1746B5]/25 bg-white px-2 py-1 text-xs text-[#0B1F45]"
                                   >
                                     {MONTH_NAMES_EN.map((m, i) => (
                                       <option key={m} value={i + 1}>
@@ -804,7 +804,7 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
                                     onChange={(e) =>
                                       setEditRowData((d) => ({ ...d, day: Number(e.target.value) }))
                                     }
-                                    className="w-14 rounded-lg border border-[#1746B5]/25 bg-white px-2 py-1 text-xs"
+                                    className="w-14 rounded-lg border border-[#1746B5]/25 bg-white px-2 py-1 text-xs text-[#0B1F45]"
                                   />
                                 </div>
                               ) : (
@@ -832,7 +832,7 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
                                       onChange={(e) =>
                                         setEditRowData((d) => ({ ...d, [field]: e.target.value }))
                                       }
-                                      className="rounded-lg border border-[#1746B5]/25 bg-white px-2 py-1 text-xs"
+                                      className="rounded-lg border border-[#1746B5]/25 bg-white px-2 py-1 text-xs text-[#0B1F45]"
                                     />
                                     {editRowData[field] && (
                                       <button
@@ -890,7 +890,7 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => setEditingRowId(null)}
-                                    className="px-3 py-1.5 rounded-lg border border-[#1746B5]/20 bg-white text-xs cursor-pointer"
+                                    className="px-3 py-1.5 rounded-lg border border-[#1746B5]/25 bg-white text-xs font-semibold text-[#1746B5] hover:bg-[#DBEAFE] cursor-pointer"
                                   >
                                     Cancel
                                   </button>
@@ -1000,7 +1000,7 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
                                     day: Math.min(d.day, MAX_DAYS_BY_MONTH[m - 1]),
                                   }));
                                 }}
-                                className="min-h-[40px] rounded-lg border border-[#1746B5]/25 bg-white px-2 text-xs"
+                                className="min-h-[40px] rounded-lg border border-[#1746B5]/25 bg-white px-2 text-xs text-[#0B1F45]"
                               >
                                 {MONTH_NAMES_EN.map((m, i) => (
                                   <option key={m} value={i + 1}>
@@ -1016,7 +1016,7 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
                                 onChange={(e) =>
                                   setEditRowData((d) => ({ ...d, day: Number(e.target.value) }))
                                 }
-                                className="min-h-[40px] rounded-lg border border-[#1746B5]/25 bg-white px-2.5 text-xs"
+                                className="min-h-[40px] rounded-lg border border-[#1746B5]/25 bg-white px-2.5 text-xs text-[#0B1F45]"
                               />
                             </div>
                             <div className="grid grid-cols-3 gap-2">
@@ -1031,7 +1031,7 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
                                     onChange={(e) =>
                                       setEditRowData((d) => ({ ...d, [field]: e.target.value }))
                                     }
-                                    className="w-full min-h-[38px] rounded-lg border border-[#1746B5]/25 bg-white px-1.5 text-xs font-mono-tabular"
+                                    className="w-full min-h-[38px] rounded-lg border border-[#1746B5]/25 bg-white px-1.5 text-xs font-mono-tabular text-[#0B1F45]"
                                   />
                                 </div>
                               ))}
@@ -1048,7 +1048,7 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
                               <button
                                 type="button"
                                 onClick={() => setEditingRowId(null)}
-                                className="flex-1 min-h-[40px] rounded-lg border border-[#1746B5]/20 bg-white text-xs cursor-pointer"
+                                className="flex-1 min-h-[40px] rounded-lg border border-[#1746B5]/25 bg-white text-xs font-semibold text-[#1746B5] hover:bg-[#DBEAFE] cursor-pointer"
                               >
                                 Cancel
                               </button>
@@ -1093,7 +1093,7 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
                 value={backupLabel}
                 onChange={(e) => setBackupLabel(e.target.value)}
                 placeholder="Snapshot label (optional)"
-                className="min-h-[40px] px-3 rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] text-xs"
+                className="min-h-[40px] px-3 rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] text-xs text-[#0B1F45]"
               />
               <button
                 type="button"
@@ -1172,9 +1172,9 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
                 <tbody className="divide-y divide-[#1746B5]/8">
                   {history.map((h) => (
                     <tr key={h.id} className="hover:bg-[#F8FBFF]/60">
-                      <td className="py-2.5 px-4 font-mono-tabular whitespace-nowrap">{h.created_at}</td>
-                      <td className="py-2.5 px-4">{h.admin_username}</td>
-                      <td className="py-2.5 px-4 font-medium">{h.effective_date}</td>
+                      <td className="py-2.5 px-4 font-mono-tabular whitespace-nowrap text-[#0B1F45]">{h.created_at}</td>
+                      <td className="py-2.5 px-4 text-[#0B1F45]">{h.admin_username}</td>
+                      <td className="py-2.5 px-4 font-medium text-[#0B1F45]">{h.effective_date}</td>
                       <td className="py-2.5 px-4 uppercase font-semibold text-[#1746B5]">{h.prayer}</td>
                       <td className="py-2.5 px-4 font-mono-tabular text-[#0B1F45]/70">{h.old_value || '—'}</td>
                       <td className="py-2.5 px-4 font-mono-tabular font-semibold text-[#1746B5]">{h.new_value || '—'}</td>
@@ -1224,7 +1224,7 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
                 type="button"
                 disabled={confirmBusy}
                 onClick={() => setConfirmState(null)}
-                className="min-h-[40px] px-4 rounded-xl border border-[#1746B5]/20 text-xs font-semibold cursor-pointer"
+                className="min-h-[40px] px-4 rounded-xl border border-[#1746B5]/25 bg-white text-xs font-semibold text-[#1746B5] hover:bg-[#DBEAFE] cursor-pointer"
               >
                 Cancel
               </button>
@@ -1280,8 +1280,8 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
               unchanged prayers. Every row is validated before any database write, and an automatic
               backup is saved first.
             </p>
-            <div className="space-y-2">
-              <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+            <div className="space-y-2 text-[#0B1F45]">
+              <label className="flex items-center gap-2 text-xs font-medium text-[#0B1F45] cursor-pointer">
                 <input
                   type="radio"
                   name="importMode"
@@ -1291,7 +1291,7 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
                 />
                 <span>Merge with existing schedule (updates matching dates, adds new ones)</span>
               </label>
-              <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+              <label className="flex items-center gap-2 text-xs font-medium text-[#0B1F45] cursor-pointer">
                 <input
                   type="radio"
                   name="importMode"
@@ -1308,7 +1308,7 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
               accept=".csv,.xlsx"
               disabled={importBusy}
               onChange={handleImportFile}
-              className="w-full text-xs file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:bg-[#1746B5] file:text-white file:text-xs file:font-semibold file:cursor-pointer"
+              className="w-full text-xs text-[#0B1F45] file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:bg-[#1746B5] file:text-white file:text-xs file:font-semibold file:cursor-pointer"
             />
             {importBusy && (
               <div className="text-xs text-[#1746B5] font-medium">Validating and importing...</div>
@@ -1330,7 +1330,7 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
               <button
                 type="button"
                 onClick={() => setImportOpen(false)}
-                className="min-h-[38px] px-4 rounded-xl border border-[#1746B5]/20 text-xs font-semibold cursor-pointer"
+                className="min-h-[38px] px-4 rounded-xl border border-[#1746B5]/25 bg-white text-xs font-semibold text-[#1746B5] hover:bg-[#DBEAFE] cursor-pointer"
               >
                 Close
               </button>

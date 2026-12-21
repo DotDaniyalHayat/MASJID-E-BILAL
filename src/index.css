@@ -232,6 +232,27 @@
   outline-offset: 2px;
 }
 
+/* Admin Panel Light Surface — overrides global html white ink for high-contrast forms & time/date inputs */
+.admin-light-surface {
+  color: #0B1F45;
+  color-scheme: light;
+}
 
+.admin-light-surface input,
+.admin-light-surface select,
+.admin-light-surface textarea {
+  color: #0B1F45;
+  color-scheme: light;
+}
 
+.admin-light-surface input::placeholder,
+.admin-light-surface textarea::placeholder {
+  color: rgba(11, 31, 69, 0.48);
+  opacity: 1;
+}
 
+.admin-light-surface input[type="time"]::-webkit-calendar-picker-indicator,
+.admin-light-surface input[type="date"]::-webkit-calendar-picker-indicator {
+  opacity: 0.85;
+  cursor: pointer;
+}

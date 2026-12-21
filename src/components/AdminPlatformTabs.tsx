@@ -240,7 +240,7 @@ export const AdminPlatformTabs: React.FC<AdminPlatformTabsProps> = ({
         >
           <div className="flex items-center justify-between flex-wrap gap-2">
             <h2 className="font-display text-xl font-bold text-[#1746B5]">Ramadan Settings</h2>
-            <label className="flex items-center gap-2 text-sm font-semibold cursor-pointer">
+            <label className="flex items-center gap-2 text-sm font-semibold text-[#0B1F45] cursor-pointer">
               <input
                 type="checkbox"
                 checked={Boolean(ramadanSettings.is_enabled)}
@@ -254,29 +254,29 @@ export const AdminPlatformTabs: React.FC<AdminPlatformTabsProps> = ({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold mb-1">Hijri Year</label>
+              <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Hijri Year</label>
               <input
                 type="number"
                 value={ramadanSettings.year_hijri}
                 onChange={(e) =>
                   setRamadanSettings((s) => ({ ...s, year_hijri: Number(e.target.value) || 1447 }))
                 }
-                className="w-full min-h-[42px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+                className="w-full min-h-[42px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">Taraweeh Time (24h)</label>
+              <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Taraweeh Time (24h)</label>
               <input
                 type="time"
                 value={ramadanSettings.taraweeh_time}
                 onChange={(e) =>
                   setRamadanSettings((s) => ({ ...s, taraweeh_time: e.target.value }))
                 }
-                className="w-full min-h-[42px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+                className="w-full min-h-[42px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm font-mono-tabular text-[#0B1F45]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">Khatam-ul-Quran Date</label>
+              <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Khatam-ul-Quran Date</label>
               <input
                 type="text"
                 value={ramadanSettings.khatam_date}
@@ -284,7 +284,7 @@ export const AdminPlatformTabs: React.FC<AdminPlatformTabsProps> = ({
                   setRamadanSettings((s) => ({ ...s, khatam_date: e.target.value }))
                 }
                 placeholder="e.g. 27th Night"
-                className="w-full min-h-[42px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+                className="w-full min-h-[42px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
               />
             </div>
           </div>
@@ -296,7 +296,7 @@ export const AdminPlatformTabs: React.FC<AdminPlatformTabsProps> = ({
                 setRamadanSettings((s) => ({ ...s, taraweeh_note_en: e.target.value }))
               }
               placeholder="Taraweeh Note (English)"
-              className="min-h-[42px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+              className="min-h-[42px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
             />
             <input
               type="text"
@@ -305,7 +305,7 @@ export const AdminPlatformTabs: React.FC<AdminPlatformTabsProps> = ({
                 setRamadanSettings((s) => ({ ...s, khatam_note_en: e.target.value }))
               }
               placeholder="Khatam Note (English)"
-              className="min-h-[42px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+              className="min-h-[42px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
             />
             <input
               type="text"
@@ -314,7 +314,7 @@ export const AdminPlatformTabs: React.FC<AdminPlatformTabsProps> = ({
                 setRamadanSettings((s) => ({ ...s, laylat_qadr_note_en: e.target.value }))
               }
               placeholder="Laylat-ul-Qadr Info (English)"
-              className="min-h-[42px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+              className="min-h-[42px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
             />
             <input
               type="text"
@@ -323,7 +323,7 @@ export const AdminPlatformTabs: React.FC<AdminPlatformTabsProps> = ({
                 setRamadanSettings((s) => ({ ...s, eid_note_en: e.target.value }))
               }
               placeholder="Eid-ul-Fitr Announcement (English)"
-              className="min-h-[42px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+              className="min-h-[42px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
             />
           </div>
           <button
@@ -372,7 +372,7 @@ export const AdminPlatformTabs: React.FC<AdminPlatformTabsProps> = ({
                           next[idx] = { ...row, gregorian_date: e.target.value };
                           setRamadanDays(next);
                         }}
-                        className="rounded-lg border border-[#1746B5]/20 px-2 py-1"
+                        className="rounded-lg border border-[#1746B5]/25 bg-[#F8FBFF] px-2 py-1 text-[#0B1F45]"
                       />
                     </td>
                     <td className="p-2">
@@ -384,7 +384,7 @@ export const AdminPlatformTabs: React.FC<AdminPlatformTabsProps> = ({
                           next[idx] = { ...row, sehri_end: e.target.value };
                           setRamadanDays(next);
                         }}
-                        className="rounded-lg border border-[#1746B5]/20 px-2 py-1"
+                        className="rounded-lg border border-[#1746B5]/25 bg-[#F8FBFF] px-2 py-1 font-mono-tabular text-[#0B1F45]"
                       />
                     </td>
                     <td className="p-2">
@@ -396,7 +396,7 @@ export const AdminPlatformTabs: React.FC<AdminPlatformTabsProps> = ({
                           next[idx] = { ...row, iftar_time: e.target.value };
                           setRamadanDays(next);
                         }}
-                        className="rounded-lg border border-[#1746B5]/20 px-2 py-1"
+                        className="rounded-lg border border-[#1746B5]/25 bg-[#F8FBFF] px-2 py-1 font-mono-tabular text-[#0B1F45]"
                       />
                     </td>
                     <td className="p-2">
@@ -409,7 +409,7 @@ export const AdminPlatformTabs: React.FC<AdminPlatformTabsProps> = ({
                           setRamadanDays(next);
                         }}
                         placeholder="Optional note"
-                        className="w-full rounded-lg border border-[#1746B5]/20 px-2 py-1"
+                        className="w-full rounded-lg border border-[#1746B5]/25 bg-[#F8FBFF] px-2 py-1 text-[#0B1F45]"
                       />
                     </td>
                   </tr>
@@ -437,7 +437,7 @@ export const AdminPlatformTabs: React.FC<AdminPlatformTabsProps> = ({
             value={info.about_en}
             onChange={(e) => setInfo((s) => ({ ...s, about_en: e.target.value }))}
             placeholder="About Masjid-e-Bilal (English)"
-            className="w-full rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] p-3 text-sm"
+            className="w-full rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] p-3 text-sm text-[#0B1F45]"
           />
           <textarea
             rows={2}
@@ -445,7 +445,7 @@ export const AdminPlatformTabs: React.FC<AdminPlatformTabsProps> = ({
             value={info.about_ur}
             onChange={(e) => setInfo((s) => ({ ...s, about_ur: e.target.value }))}
             placeholder="مسجد کا تعارف (اردو)"
-            className="w-full rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] p-3 text-sm font-urdu"
+            className="w-full rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] p-3 text-sm font-urdu text-[#0B1F45]"
           />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <input
@@ -453,42 +453,42 @@ export const AdminPlatformTabs: React.FC<AdminPlatformTabsProps> = ({
               value={info.address}
               onChange={(e) => setInfo((s) => ({ ...s, address: e.target.value }))}
               placeholder="Official Address"
-              className="min-h-[42px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+              className="min-h-[42px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
             />
             <input
               type="url"
               value={info.maps_url}
               onChange={(e) => setInfo((s) => ({ ...s, maps_url: e.target.value }))}
               placeholder="Google Maps Directions URL (https://...)"
-              className="min-h-[42px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+              className="min-h-[42px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
             />
             <input
               type="text"
               value={info.phone}
               onChange={(e) => setInfo((s) => ({ ...s, phone: e.target.value }))}
               placeholder="Phone Number"
-              className="min-h-[42px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+              className="min-h-[42px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
             />
             <input
               type="text"
               value={info.whatsapp}
               onChange={(e) => setInfo((s) => ({ ...s, whatsapp: e.target.value }))}
               placeholder="WhatsApp Number (with country code)"
-              className="min-h-[42px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+              className="min-h-[42px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
             />
             <input
               type="email"
               value={info.email}
               onChange={(e) => setInfo((s) => ({ ...s, email: e.target.value }))}
               placeholder="Official Email"
-              className="min-h-[42px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+              className="min-h-[42px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
             />
             <input
               type="text"
               value={info.imam_name}
               onChange={(e) => setInfo((s) => ({ ...s, imam_name: e.target.value }))}
               placeholder="Imam Name (optional)"
-              className="min-h-[42px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+              className="min-h-[42px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
             />
           </div>
           <input
@@ -496,7 +496,7 @@ export const AdminPlatformTabs: React.FC<AdminPlatformTabsProps> = ({
             value={info.facilities_en}
             onChange={(e) => setInfo((s) => ({ ...s, facilities_en: e.target.value }))}
             placeholder="Confirmed Facilities (comma-separated, e.g. Wudu Area, AC Hall)"
-            className="w-full min-h-[42px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+            className="w-full min-h-[42px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
           />
           <button
             type="submit"
@@ -518,7 +518,7 @@ export const AdminPlatformTabs: React.FC<AdminPlatformTabsProps> = ({
               value={evTitleEn}
               onChange={(e) => setEvTitleEn(e.target.value)}
               placeholder="Title (English)"
-              className="w-full min-h-[42px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm"
+              className="w-full min-h-[42px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
             />
             <input
               type="text"
@@ -526,20 +526,20 @@ export const AdminPlatformTabs: React.FC<AdminPlatformTabsProps> = ({
               value={evTitleUr}
               onChange={(e) => setEvTitleUr(e.target.value)}
               placeholder="عنوان (اردو)"
-              className="w-full min-h-[42px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-sm font-urdu"
+              className="w-full min-h-[42px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm font-urdu text-[#0B1F45]"
             />
             <textarea
               rows={2}
               value={evDescEn}
               onChange={(e) => setEvDescEn(e.target.value)}
               placeholder="Details"
-              className="w-full rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] p-3 text-sm"
+              className="w-full rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] p-3 text-sm text-[#0B1F45]"
             />
             <div className="grid grid-cols-2 gap-2">
               <select
                 value={evCategory}
                 onChange={(e) => setEvCategory(e.target.value)}
-                className="min-h-[40px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-2 text-xs"
+                className="min-h-[40px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-2 text-xs text-[#0B1F45]"
               >
                 <option value="program">Mosque Program</option>
                 <option value="lecture">Islamic Lecture</option>
@@ -550,14 +550,14 @@ export const AdminPlatformTabs: React.FC<AdminPlatformTabsProps> = ({
                 type="date"
                 value={evDate}
                 onChange={(e) => setEvDate(e.target.value)}
-                className="min-h-[40px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-2 text-xs"
+                className="min-h-[40px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-2 text-xs text-[#0B1F45]"
               />
             </div>
             <input
               type="time"
               value={evStart}
               onChange={(e) => setEvStart(e.target.value)}
-              className="w-full min-h-[40px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3 text-xs"
+              className="w-full min-h-[40px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-xs font-mono-tabular text-[#0B1F45]"
             />
             <button
               type="submit"
@@ -695,7 +695,7 @@ export const AdminPlatformTabs: React.FC<AdminPlatformTabsProps> = ({
                   <span className="text-[#0B1F45] font-semibold">{l.action}</span>{' '}
                   <span className="text-[#0B1F45]/70">{l.details}</span>
                 </div>
-                <div className="text-[#0B1F45]/50 shrink-0">
+                <div className="text-[#0B1F45]/70 shrink-0 font-mono-tabular">
                   {l.admin_username} · {l.created_at}
                 </div>
               </div>
