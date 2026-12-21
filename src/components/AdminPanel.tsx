@@ -31,7 +31,9 @@ import {
   logoutAdmin,
   resolveAuthApiUrl,
   setStoredAdminToken,
+  setupInitialAdmin,
   type LoginDiagnosticEntry,
+  type SessionStatus,
 } from '../services/authService';
 import type { AnnouncementItem, AnnualScheduleRow, TimetablePayload } from '../types/timetable';
 import { MONTH_NAMES_EN } from '../utils/i18n';
@@ -114,16 +116,25 @@ interface AdminOverview {
     note_ur: string;
   };
   activeSubscribers: number;
+  storageStatus?: {
+    dialect: 'postgres' | 'sqlite';
+    persistent: boolean;
+    serverless: boolean;
+    reason: string;
+  };
+  sessionSecretConfigured?: boolean;
 }
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpdated }) => {
   const [authChecked, setAuthChecked] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
   const [adminUsername, setAdminUsername] = useState('');
+  const [sessionMeta, setSessionMeta] = useState<SessionStatus | null>(null);
 
-  // Login form state
+  // Login / Setup form state
   const [loginUsername, setLoginUsername] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [setupEmail, setSetupEmail] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
@@ -288,6 +299,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
   useEffect(() => {
     checkAdminSession(appendDiagnosticLog)
       .then((data) => {
+        setSessionMeta(data);
         if (data.authenticated) {
           setAuthenticated(true);
           setAdminUsername(data.username || 'admin');
@@ -305,11 +317,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
     setLoginError('');
     setLoggingIn(true);
     try {
-      const result = await loginAdmin({
-        username: loginUsername,
-        password: loginPassword,
-        onLog: appendDiagnosticLog,
-      });
+      const result = sessionMeta?.needsSetup
+        ? await setupInitialAdmin({
+            username: loginUsername,
+            email: setupEmail,
+            password: loginPassword,
+            onLog: appendDiagnosticLog,
+          })
+        : await loginAdmin({
+            username: loginUsername,
+            password: loginPassword,
+            onLog: appendDiagnosticLog,
+          });
       if (!result.ok) {
         setLoginError(result.error || 'Authentication failed');
         if (result.status === 0 || result.status >= 500) {
@@ -320,6 +339,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
       setAuthenticated(true);
       setAdminUsername(result.username || loginUsername.trim());
       setLoginPassword('');
+      setSessionMeta((prev) =>
+        prev
+          ? {
+              ...prev,
+              authenticated: true,
+              needsSetup: false,
+              persistentStorage: result.persistentStorage ?? prev.persistentStorage,
+            }
+          : null,
+      );
       await loadOverview();
     } finally {
       setLoggingIn(false);
@@ -590,17 +619,29 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
 
           <div className="space-y-1">
             <h1 className="font-display text-2xl font-bold text-[#1746B5]">
-              Administrator Sign In
+              {sessionMeta?.needsSetup
+                ? 'Initialize Administrator Account'
+                : 'Administrator Sign In'}
             </h1>
             <p className="text-xs tracking-[0.04em] text-[#0B1F45]/65">
               MASJID-E-BILAL · Timetable & Announcement Management
             </p>
           </div>
 
+          {sessionMeta && sessionMeta.persistentStorage === false && (
+            <div className="rounded-xl bg-amber-50 border border-amber-300 px-3.5 py-2.5 text-xs text-amber-950 space-y-1">
+              <div className="font-semibold">Ephemeral Server Storage Detected</div>
+              <div>
+                Set <code>DATABASE_URL</code> (PostgreSQL) and <code>ADMIN_SESSION_SECRET</code> in
+                Vercel Environment Variables so admin credentials and updates persist globally.
+              </div>
+            </div>
+          )}
+
           <form onSubmit={handleLogin} className="space-y-4">
             <div className="space-y-1.5">
               <label htmlFor="admin-username" className="block text-xs font-semibold text-[#0B1F45]">
-                Username
+                {sessionMeta?.needsSetup ? 'Administrator Username' : 'Username or Email'}
               </label>
               <input
                 id="admin-username"
@@ -609,20 +650,40 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                 required
                 value={loginUsername}
                 onChange={(e) => setLoginUsername(e.target.value)}
+                placeholder={sessionMeta?.needsSetup ? 'e.g., admin' : 'Enter username or email'}
                 className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3.5 text-sm text-[#0B1F45] focus:outline-none focus:ring-2 focus:ring-[#1746B5]"
               />
             </div>
 
+            {sessionMeta?.needsSetup && (
+              <div className="space-y-1.5">
+                <label htmlFor="admin-setup-email" className="block text-xs font-semibold text-[#0B1F45]">
+                  Administrator Email
+                </label>
+                <input
+                  id="admin-setup-email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={setupEmail}
+                  onChange={(e) => setSetupEmail(e.target.value)}
+                  placeholder="admin@example.com"
+                  className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] px-3.5 text-sm text-[#0B1F45] focus:outline-none focus:ring-2 focus:ring-[#1746B5]"
+                />
+              </div>
+            )}
+
             <div className="space-y-1.5">
               <label htmlFor="admin-password" className="block text-xs font-semibold text-[#0B1F45]">
-                Password
+                {sessionMeta?.needsSetup ? 'Password (minimum 8 characters)' : 'Password'}
               </label>
               <div className="relative">
                 <input
                   id="admin-password"
                   type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
+                  autoComplete={sessionMeta?.needsSetup ? 'new-password' : 'current-password'}
                   required
+                  minLength={sessionMeta?.needsSetup ? 8 : undefined}
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
                   className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/20 bg-[#F8FBFF] pl-3.5 pr-12 text-sm text-[#0B1F45] focus:outline-none focus:ring-2 focus:ring-[#1746B5]"
@@ -649,7 +710,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
               disabled={loggingIn}
               className="w-full min-h-[46px] rounded-xl bg-[#1746B5] text-[#F8FBFF] text-sm font-semibold hover:bg-[#103A8C] disabled:opacity-60 transition-colors cursor-pointer"
             >
-              {loggingIn ? 'Signing in...' : 'Sign In'}
+              {loggingIn
+                ? sessionMeta?.needsSetup
+                  ? 'Creating Admin Account...'
+                  : 'Signing in...'
+                : sessionMeta?.needsSetup
+                  ? 'Create Admin Account & Sign In'
+                  : 'Sign In'}
             </button>
           </form>
 
@@ -832,6 +899,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
       </header>
 
       <main className="max-w-5xl mx-auto px-4 sm:px-6 pt-6 space-y-5">
+        {overview?.storageStatus && !overview.storageStatus.persistent && (
+          <div className="rounded-xl px-4 py-3 text-xs sm:text-sm border bg-amber-50 text-amber-950 border-amber-300 space-y-1">
+            <div className="font-semibold">
+              Read-Only Temporary Storage Active ({overview.storageStatus.dialect})
+            </div>
+            <div>
+              {overview.storageStatus.reason}. Add a persistent PostgreSQL{' '}
+              <code>DATABASE_URL</code> in Vercel Environment Variables to save changes globally.
+            </div>
+          </div>
+        )}
+
         {toast && (
           <div
             className={`rounded-xl px-4 py-3 text-sm font-medium border ${

@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { DbClient } from './db.ts';
 
 export interface KarachiDateInfo {
   isoDate: string; // YYYY-MM-DD
@@ -179,18 +179,23 @@ export function invalidateDailyCache(): void {
 }
 
 export async function fetchAndCacheKarachiDailyData(
-  db: DatabaseSync,
+  db: DbClient,
   forceRefresh = false,
 ): Promise<AlAdhanDailyResult> {
   const karachi = getKarachiDateInfo();
   const tomorrow = getKarachiDateInfo(new Date(Date.now() + 86400_000));
 
-  const settings = db.prepare(`SELECT * FROM mosque_settings WHERE id = 1`).get() as {
+  const settings = (await db.get<{
     karachi_city: string;
     karachi_country: string;
     calculation_method: number;
+  }>(`SELECT karachi_city, karachi_country, calculation_method FROM mosque_settings WHERE id = 1`)) ?? {
+    karachi_city: 'Karachi',
+    karachi_country: 'Pakistan',
+    calculation_method: 1,
   };
-  const hijriSettings = db.prepare(`SELECT * FROM hijri_date_settings WHERE id = 1`).get() as {
+
+  const hijriSettings = (await db.get<{
     adjustment_days: number;
     manual_override_enabled: number;
     manual_hijri_day: number | null;
@@ -204,34 +209,46 @@ export async function fetchAndCacheKarachiDailyData(
     cached_hijri_month_ar: string | null;
     cached_hijri_year: number | null;
     cached_weekday_ar: string | null;
+  }>(`SELECT * FROM hijri_date_settings WHERE id = 1`)) ?? {
+    adjustment_days: 0,
+    manual_override_enabled: 0,
+    manual_hijri_day: null,
+    manual_hijri_month_en: null,
+    manual_hijri_month_ar: null,
+    manual_hijri_year: null,
+    cached_karachi_date: null,
+    cached_hijri_day: null,
+    cached_hijri_month_number: null,
+    cached_hijri_month_en: null,
+    cached_hijri_month_ar: null,
+    cached_hijri_year: null,
+    cached_weekday_ar: null,
   };
 
-  const cachedMaghribToday = db
-    .prepare(`SELECT * FROM daily_maghrib_times WHERE karachi_date = ?`)
-    .get(karachi.isoDate) as
-    | { karachi_date: string; sunset_time: string; maghrib_api_time: string; source: string; fetched_at: string }
-    | undefined;
+  const cachedMaghribToday = await db.get<{
+    karachi_date: string;
+    sunset_time: string;
+    maghrib_api_time: string;
+    source: string;
+    fetched_at: string;
+  }>(`SELECT * FROM daily_maghrib_times WHERE karachi_date = ?`, karachi.isoDate);
 
-  const cachedAstroToday = db
-    .prepare(`SELECT * FROM daily_astronomical_times WHERE karachi_date = ?`)
-    .get(karachi.isoDate) as
-    | {
-        karachi_date: string;
-        fajr_start: string;
-        sunrise: string;
-        dhuhr_start: string;
-        asr_hanafi: string;
-        asr_standard: string;
-        sunset: string;
-        maghrib_start: string;
-        isha_start: string;
-        midnight: string;
-        first_third: string;
-        next_fajr_start: string;
-        source: string;
-        fetched_at: string;
-      }
-    | undefined;
+  const cachedAstroToday = await db.get<{
+    karachi_date: string;
+    fajr_start: string;
+    sunrise: string;
+    dhuhr_start: string;
+    asr_hanafi: string;
+    asr_standard: string;
+    sunset: string;
+    maghrib_start: string;
+    isha_start: string;
+    midnight: string;
+    first_third: string;
+    next_fajr_start: string;
+    source: string;
+    fetched_at: string;
+  }>(`SELECT * FROM daily_astronomical_times WHERE karachi_date = ?`, karachi.isoDate);
 
   const hasTodayHijriCache =
     hijriSettings.cached_karachi_date === karachi.isoDate && hijriSettings.cached_hijri_day !== null;
@@ -288,115 +305,72 @@ export async function fetchAndCacheKarachiDailyData(
   const yyyyNext = tomorrow.year;
 
   const fetchTask = (async (): Promise<AlAdhanDailyResult> => {
+    try {
+      const [jsonHanafi, jsonStandard, jsonNextDay] = await Promise.all([
+        fetchAlAdhanTimings(dd, mm, yyyy, city, country, method, 1, adj),
+        fetchAlAdhanTimings(dd, mm, yyyy, city, country, method, 0, adj),
+        fetchAlAdhanTimings(ddNext, mmNext, yyyyNext, city, country, method, 1, adj).catch(() => null),
+      ]);
 
-  try {
-    // Fetch Hanafi (school=1), Standard (school=0 for Mithl Awwal), and tomorrow's Fajr in parallel
-    const [jsonHanafi, jsonStandard, jsonNextDay] = await Promise.all([
-      fetchAlAdhanTimings(dd, mm, yyyy, city, country, method, 1, adj),
-      fetchAlAdhanTimings(dd, mm, yyyy, city, country, method, 0, adj),
-      fetchAlAdhanTimings(ddNext, mmNext, yyyyNext, city, country, method, 1, adj).catch(() => null),
-    ]);
+      const t1 = jsonHanafi?.data?.timings;
+      const t0 = jsonStandard?.data?.timings;
+      const tNext = jsonNextDay?.data?.timings;
 
-    const t1 = jsonHanafi?.data?.timings;
-    const t0 = jsonStandard?.data?.timings;
-    const tNext = jsonNextDay?.data?.timings;
+      const fajrStart = cleanAlAdhanTime(t1?.Fajr || '');
+      const sunrise = cleanAlAdhanTime(t1?.Sunrise || '');
+      const dhuhrStart = cleanAlAdhanTime(t1?.Dhuhr || '');
+      const asrHanafi = cleanAlAdhanTime(t1?.Asr || '');
+      const asrStandard = cleanAlAdhanTime(t0?.Asr || '') || asrHanafi;
+      const sunset = cleanAlAdhanTime(t1?.Sunset || '');
+      const maghribStart = cleanAlAdhanTime(t1?.Maghrib || '') || sunset;
+      const ishaStart = cleanAlAdhanTime(t1?.Isha || '');
+      const midnight = cleanAlAdhanTime(t1?.Midnight || '');
+      const firstThird = cleanAlAdhanTime(t1?.Firstthird || '');
+      const nextFajrStart = cleanAlAdhanTime(tNext?.Fajr || '') || fajrStart;
 
-    const fajrStart = cleanAlAdhanTime(t1?.Fajr || '');
-    const sunrise = cleanAlAdhanTime(t1?.Sunrise || '');
-    const dhuhrStart = cleanAlAdhanTime(t1?.Dhuhr || '');
-    const asrHanafi = cleanAlAdhanTime(t1?.Asr || '');
-    const asrStandard = cleanAlAdhanTime(t0?.Asr || '') || asrHanafi;
-    const sunset = cleanAlAdhanTime(t1?.Sunset || '');
-    const maghribStart = cleanAlAdhanTime(t1?.Maghrib || '') || sunset;
-    const ishaStart = cleanAlAdhanTime(t1?.Isha || '');
-    const midnight = cleanAlAdhanTime(t1?.Midnight || '');
-    const firstThird = cleanAlAdhanTime(t1?.Firstthird || '');
-    const nextFajrStart = cleanAlAdhanTime(tNext?.Fajr || '') || fajrStart;
+      const h = jsonHanafi?.data?.date?.hijri;
 
-    const h = jsonHanafi?.data?.date?.hijri;
+      if (!sunset || !sunrise || !asrHanafi || !ishaStart || !h?.day || !h?.month?.en || !h?.year) {
+        throw new Error('Incomplete AlAdhan response payload');
+      }
 
-    if (!sunset || !sunrise || !asrHanafi || !ishaStart || !h?.day || !h?.month?.en || !h?.year) {
-      throw new Error('Incomplete AlAdhan response payload');
-    }
+      const nowIso = new Date().toISOString();
 
-    const nowIso = new Date().toISOString();
+      await db.run(
+        `INSERT INTO daily_maghrib_times (karachi_date, sunset_time, maghrib_api_time, source, fetched_at)
+         VALUES (?, ?, ?, 'aladhan', ?)
+         ON CONFLICT(karachi_date) DO UPDATE SET
+           sunset_time = excluded.sunset_time,
+           maghrib_api_time = excluded.maghrib_api_time,
+           source = 'aladhan',
+           fetched_at = excluded.fetched_at`,
+        karachi.isoDate,
+        sunset,
+        maghribStart,
+        nowIso,
+      );
 
-    db.prepare(
-      `INSERT INTO daily_maghrib_times (karachi_date, sunset_time, maghrib_api_time, source, fetched_at)
-       VALUES (?, ?, ?, 'aladhan', ?)
-       ON CONFLICT(karachi_date) DO UPDATE SET
-         sunset_time = excluded.sunset_time,
-         maghrib_api_time = excluded.maghrib_api_time,
-         source = 'aladhan',
-         fetched_at = excluded.fetched_at`,
-    ).run(karachi.isoDate, sunset, maghribStart, nowIso);
-
-    db.prepare(
-      `INSERT INTO daily_astronomical_times (
-         karachi_date, fajr_start, sunrise, dhuhr_start, asr_hanafi, asr_standard,
-         sunset, maghrib_start, isha_start, midnight, first_third, next_fajr_start,
-         source, fetched_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'aladhan', ?)
-       ON CONFLICT(karachi_date) DO UPDATE SET
-         fajr_start = excluded.fajr_start,
-         sunrise = excluded.sunrise,
-         dhuhr_start = excluded.dhuhr_start,
-         asr_hanafi = excluded.asr_hanafi,
-         asr_standard = excluded.asr_standard,
-         sunset = excluded.sunset,
-         maghrib_start = excluded.maghrib_start,
-         isha_start = excluded.isha_start,
-         midnight = excluded.midnight,
-         first_third = excluded.first_third,
-         next_fajr_start = excluded.next_fajr_start,
-         source = 'aladhan',
-         fetched_at = excluded.fetched_at`,
-    ).run(
-      karachi.isoDate,
-      fajrStart,
-      sunrise,
-      dhuhrStart,
-      asrHanafi,
-      asrStandard,
-      sunset,
-      maghribStart,
-      ishaStart,
-      midnight,
-      firstThird,
-      nextFajrStart,
-      nowIso,
-    );
-
-    const hDay = Number(h.day);
-    const hMonthNum = Number(h.month.number || 1);
-    const hMonthEn = h.month.en;
-    const hMonthAr = h.month.ar || '';
-    const hYear = Number(h.year);
-    const hWeekdayAr = h.weekday?.ar || '';
-
-    db.prepare(
-      `UPDATE hijri_date_settings SET
-         cached_karachi_date = ?,
-         cached_hijri_day = ?,
-         cached_hijri_month_number = ?,
-         cached_hijri_month_en = ?,
-         cached_hijri_month_ar = ?,
-         cached_hijri_year = ?,
-         cached_weekday_ar = ?,
-         updated_at = ?
-       WHERE id = 1`,
-    ).run(karachi.isoDate, hDay, hMonthNum, hMonthEn, hMonthAr, hYear, hWeekdayAr, nowIso);
-
-    const updatedHijri = db.prepare(`SELECT * FROM hijri_date_settings WHERE id = 1`).get() as typeof hijriSettings;
-
-    const freshResult: AlAdhanDailyResult = {
-      karachiDate: karachi.isoDate,
-      sunsetTime: sunset,
-      maghribApiTime: maghribStart,
-      source: 'aladhan',
-      fetchedAt: nowIso,
-      astronomical: {
-        karachiDate: karachi.isoDate,
+      await db.run(
+        `INSERT INTO daily_astronomical_times (
+           karachi_date, fajr_start, sunrise, dhuhr_start, asr_hanafi, asr_standard,
+           sunset, maghrib_start, isha_start, midnight, first_third, next_fajr_start,
+           source, fetched_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'aladhan', ?)
+         ON CONFLICT(karachi_date) DO UPDATE SET
+           fajr_start = excluded.fajr_start,
+           sunrise = excluded.sunrise,
+           dhuhr_start = excluded.dhuhr_start,
+           asr_hanafi = excluded.asr_hanafi,
+           asr_standard = excluded.asr_standard,
+           sunset = excluded.sunset,
+           maghrib_start = excluded.maghrib_start,
+           isha_start = excluded.isha_start,
+           midnight = excluded.midnight,
+           first_third = excluded.first_third,
+           next_fajr_start = excluded.next_fajr_start,
+           source = 'aladhan',
+           fetched_at = excluded.fetched_at`,
+        karachi.isoDate,
         fajrStart,
         sunrise,
         dhuhrStart,
@@ -408,66 +382,125 @@ export async function fetchAndCacheKarachiDailyData(
         midnight,
         firstThird,
         nextFajrStart,
+        nowIso,
+      );
+
+      const hDay = Number(h.day);
+      const hMonthNum = Number(h.month.number || 1);
+      const hMonthEn = h.month.en;
+      const hMonthAr = h.month.ar || '';
+      const hYear = Number(h.year);
+      const hWeekdayAr = h.weekday?.ar || '';
+
+      await db.run(
+        `UPDATE hijri_date_settings SET
+           cached_karachi_date = ?,
+           cached_hijri_day = ?,
+           cached_hijri_month_number = ?,
+           cached_hijri_month_en = ?,
+           cached_hijri_month_ar = ?,
+           cached_hijri_year = ?,
+           cached_weekday_ar = ?,
+           updated_at = ?
+         WHERE id = 1`,
+        karachi.isoDate,
+        hDay,
+        hMonthNum,
+        hMonthEn,
+        hMonthAr,
+        hYear,
+        hWeekdayAr,
+        nowIso,
+      );
+
+      const updatedHijri = (await db.get<typeof hijriSettings>(
+        `SELECT * FROM hijri_date_settings WHERE id = 1`,
+      )) ?? hijriSettings;
+
+      const freshResult: AlAdhanDailyResult = {
+        karachiDate: karachi.isoDate,
+        sunsetTime: sunset,
+        maghribApiTime: maghribStart,
         source: 'aladhan',
         fetchedAt: nowIso,
-      },
-      hijri: resolveHijriFromSettings(updatedHijri, 'aladhan'),
-    };
-    memoryDailyCache = { cacheKey: memKey, expiresAt: Date.now() + 1000 * 60 * 10, result: freshResult };
-    return freshResult;
-  } catch {
-    const latestCached = db
-      .prepare(`SELECT * FROM daily_maghrib_times ORDER BY karachi_date DESC LIMIT 1`)
-      .get() as
-      | { karachi_date: string; sunset_time: string; maghrib_api_time: string; source: string; fetched_at: string }
-      | undefined;
+        astronomical: {
+          karachiDate: karachi.isoDate,
+          fajrStart,
+          sunrise,
+          dhuhrStart,
+          asrHanafi,
+          asrStandard,
+          sunset,
+          maghribStart,
+          ishaStart,
+          midnight,
+          firstThird,
+          nextFajrStart,
+          source: 'aladhan',
+          fetchedAt: nowIso,
+        },
+        hijri: resolveHijriFromSettings(updatedHijri, 'aladhan'),
+      };
+      memoryDailyCache = { cacheKey: memKey, expiresAt: Date.now() + 1000 * 60 * 10, result: freshResult };
+      return freshResult;
+    } catch {
+      const latestCached = await db.get<{
+        karachi_date: string;
+        sunset_time: string;
+        maghrib_api_time: string;
+        source: string;
+        fetched_at: string;
+      }>(`SELECT * FROM daily_maghrib_times ORDER BY karachi_date DESC LIMIT 1`);
 
-    const latestAstro = db
-      .prepare(`SELECT * FROM daily_astronomical_times ORDER BY karachi_date DESC LIMIT 1`)
-      .get() as typeof cachedAstroToday;
+      const latestAstro = await db.get<typeof cachedAstroToday>(
+        `SELECT * FROM daily_astronomical_times ORDER BY karachi_date DESC LIMIT 1`,
+      );
 
-    return {
-      karachiDate: latestCached?.karachi_date || karachi.isoDate,
-      sunsetTime: latestCached?.sunset_time || '',
-      maghribApiTime: latestCached?.maghrib_api_time || '',
-      source: latestCached ? 'cached' : 'unavailable',
-      fetchedAt: latestCached?.fetched_at || '',
-      astronomical: latestAstro
-        ? {
-            karachiDate: latestAstro.karachi_date,
-            fajrStart: latestAstro.fajr_start,
-            sunrise: latestAstro.sunrise,
-            dhuhrStart: latestAstro.dhuhr_start,
-            asrHanafi: latestAstro.asr_hanafi,
-            asrStandard: latestAstro.asr_standard,
-            sunset: latestAstro.sunset,
-            maghribStart: latestAstro.maghrib_start,
-            ishaStart: latestAstro.isha_start,
-            midnight: latestAstro.midnight,
-            firstThird: latestAstro.first_third,
-            nextFajrStart: latestAstro.next_fajr_start,
-            source: 'cached',
-            fetchedAt: latestAstro.fetched_at,
-          }
-        : {
-            karachiDate: karachi.isoDate,
-            fajrStart: '',
-            sunrise: '',
-            dhuhrStart: '',
-            asrHanafi: '',
-            asrStandard: '',
-            sunset: '',
-            maghribStart: '',
-            ishaStart: '',
-            midnight: '',
-            firstThird: '',
-            nextFajrStart: '',
-            source: 'unavailable',
-            fetchedAt: '',
-          },
-      hijri: resolveHijriFromSettings(hijriSettings, hijriSettings.cached_hijri_day ? 'cached' : 'unavailable'),
-    };
-  }
+      return {
+        karachiDate: latestCached?.karachi_date || karachi.isoDate,
+        sunsetTime: latestCached?.sunset_time || '',
+        maghribApiTime: latestCached?.maghrib_api_time || '',
+        source: latestCached ? 'cached' : 'unavailable',
+        fetchedAt: latestCached?.fetched_at || '',
+        astronomical: latestAstro
+          ? {
+              karachiDate: latestAstro.karachi_date,
+              fajrStart: latestAstro.fajr_start,
+              sunrise: latestAstro.sunrise,
+              dhuhrStart: latestAstro.dhuhr_start,
+              asrHanafi: latestAstro.asr_hanafi,
+              asrStandard: latestAstro.asr_standard,
+              sunset: latestAstro.sunset,
+              maghribStart: latestAstro.maghrib_start,
+              ishaStart: latestAstro.isha_start,
+              midnight: latestAstro.midnight,
+              firstThird: latestAstro.first_third,
+              nextFajrStart: latestAstro.next_fajr_start,
+              source: 'cached',
+              fetchedAt: latestAstro.fetched_at,
+            }
+          : {
+              karachiDate: karachi.isoDate,
+              fajrStart: '',
+              sunrise: '',
+              dhuhrStart: '',
+              asrHanafi: '',
+              asrStandard: '',
+              sunset: '',
+              maghribStart: '',
+              ishaStart: '',
+              midnight: '',
+              firstThird: '',
+              nextFajrStart: '',
+              source: 'unavailable',
+              fetchedAt: '',
+            },
+        hijri: resolveHijriFromSettings(
+          hijriSettings,
+          hijriSettings.cached_hijri_day ? 'cached' : 'unavailable',
+        ),
+      };
+    }
   })();
 
   inFlightDailyFetches.set(memKey, fetchTask);

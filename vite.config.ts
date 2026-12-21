@@ -140,6 +140,10 @@ export default defineConfig(({command, mode}) => {
               },
             },
             {
+              urlPattern: /^\/api\/(admin|health|platform|notifications)\b/i,
+              handler: 'NetworkOnly',
+            },
+            {
               urlPattern: /^\/api\/(timetable\/today|schedule\/annual|timetable\/date)/i,
               handler: 'NetworkFirst',
               options: {

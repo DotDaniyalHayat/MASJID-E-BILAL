@@ -12,7 +12,7 @@ async function startServer() {
   const app = createApiApp();
 
   // Ensure DB is initialized on startup and warm Karachi AlAdhan cache
-  const db = getDb();
+  const db = await getDb();
   fetchAndCacheKarachiDailyData(db, false).catch(() => {});
 
   const httpServer = http.createServer(app);

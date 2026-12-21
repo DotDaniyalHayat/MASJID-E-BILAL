@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import express from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import {
   fetchAndCacheKarachiDailyData,
   getKarachiDateInfo,
@@ -9,21 +9,26 @@ import {
   clearSessionCookie,
   createSessionToken,
   getAuthenticatedAdmin,
-  getPublicAppUrl,
+  getRequestHost,
   isAllowedCorsOrigin,
+  isSessionSecretConfigured,
   requireAdmin,
+  revokeRequestSession,
   setSessionCookie,
 } from './auth.ts';
 import {
   createScheduleBackup,
   getDb,
+  getEnvAdminConfig,
   getScheduleMeta,
+  getStorageStatus,
   hashPassword,
   logAdminActivity,
   logScheduleHistory,
   restorePdfSchedule,
   touchScheduleUpdatedAt,
   verifyPassword,
+  type DbClient,
 } from './db.ts';
 import {
   PDF_ANNUAL_SCHEDULE,
@@ -87,9 +92,35 @@ function mapExtendedCategory(rawCat: string): { base: string; extended: string }
   return { base: 'general', extended: 'general' };
 }
 
+type AsyncRouteHandler = (req: Request, res: Response, next: NextFunction) => Promise<void> | void;
+
+function asyncHandler(fn: AsyncRouteHandler) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    Promise.resolve(fn(req, res, next)).catch(next);
+  };
+}
+
+function ensurePersistentWrite(db: DbClient, res: Response): boolean {
+  if (db.isPersistent) return true;
+  res.status(503).json({
+    error:
+      'Persistent database (DATABASE_URL) is not configured in Vercel environment variables. Changes cannot be saved globally across users or deployments until PostgreSQL is connected.',
+    code: 'PERSISTENT_DB_REQUIRED',
+  });
+  return false;
+}
+
+function setNoStoreHeaders(res: Response): void {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('CDN-Cache-Control', 'no-store');
+  res.setHeader('Vercel-CDN-Cache-Control', 'no-store');
+}
+
 export function createApiApp(): express.Express {
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', 1);
   app.use(express.json({ limit: '1mb' }));
 
   app.use((req, res, next) => {
@@ -98,17 +129,12 @@ export function createApiApp(): express.Express {
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
     const reqOrigin = typeof req.headers.origin === 'string' ? req.headers.origin : '';
-    const publicAppUrl = getPublicAppUrl();
+    const reqHost = getRequestHost(req);
 
-    if (reqOrigin && isAllowedCorsOrigin(reqOrigin, req.headers.host)) {
+    if (reqOrigin && isAllowedCorsOrigin(reqOrigin, reqHost)) {
       res.setHeader('Access-Control-Allow-Origin', reqOrigin);
       res.setHeader('Access-Control-Allow-Credentials', 'true');
       res.setHeader('Vary', 'Origin');
-    } else if (!reqOrigin && publicAppUrl) {
-      res.setHeader('Access-Control-Allow-Origin', publicAppUrl);
-      res.setHeader('Access-Control-Allow-Credentials', 'true');
-    } else if (!reqOrigin) {
-      res.setHeader('Access-Control-Allow-Origin', '*');
     }
 
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
@@ -120,1219 +146,1656 @@ export function createApiApp(): express.Express {
     next();
   });
 
+  app.use('/api/admin', (_req, res, next) => {
+    setNoStoreHeaders(res);
+    next();
+  });
+
   // ---------------------------------------------------------------------------
   // PUBLIC API ROUTES
   // ---------------------------------------------------------------------------
 
-  app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, timezone: 'Asia/Karachi', karachiDate: getKarachiDateInfo().isoDate });
-  });
-
-  app.get('/api/timetable/today', async (_req, res) => {
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-    res.setHeader('Pragma', 'no-cache');
-    try {
-      const payload = await buildTodayTimetablePayload(false);
-      res.json(payload);
-    } catch {
+  app.get(
+    '/api/health',
+    asyncHandler(async (_req, res) => {
+      setNoStoreHeaders(res);
+      let dbConnected = false;
       try {
-        const { buildClientFallbackTimetable } = await import(
-          '../src/utils/fallbackTimetable.ts'
-        );
-        const fallback = await buildClientFallbackTimetable();
-        res.json(fallback);
-      } catch (err) {
-        res.status(500).json({ error: (err as Error).message || 'Failed to load timetable' });
+        const db = await getDb();
+        await db.get(`SELECT 1 AS ok`);
+        dbConnected = true;
+      } catch {
+        dbConnected = false;
       }
-    }
-  });
-
-  app.get('/api/schedule/annual', (_req, res) => {
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-    res.setHeader('Pragma', 'no-cache');
-    try {
-      const db = getDb();
-      const rows = db
-        .prepare(
-          `SELECT id, month, day, fajr, asr, isha, is_default_pdf, updated_at FROM prayer_schedule ORDER BY month ASC, day ASC`,
-        )
-        .all() as unknown as ScheduleRow[];
+      const storage = getStorageStatus();
+      const envAdmin = getEnvAdminConfig();
       res.json({
-        rows,
-        scheduleMeta: getScheduleMeta(db),
+        ok: true,
+        timezone: 'Asia/Karachi',
         karachiDate: getKarachiDateInfo().isoDate,
+        storage: {
+          dialect: storage.dialect,
+          persistent: storage.persistent,
+          connected: dbConnected,
+        },
+        auth: {
+          sessionSecretConfigured: isSessionSecretConfigured(),
+          envAdminConfigured: envAdmin.hasConfiguredPassword,
+        },
       });
-    } catch {
-      const rows = PDF_ANNUAL_SCHEDULE.map((row, idx) => ({
-        id: idx + 1,
-        ...row,
-        is_default_pdf: 1,
-      }));
-      res.json({ rows, karachiDate: getKarachiDateInfo().isoDate });
-    }
-  });
+    }),
+  );
 
-  app.get('/api/timetable/date', (req, res) => {
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-    res.setHeader('Pragma', 'no-cache');
-    const month = Number(req.query.month);
-    const day = Number(req.query.day);
-    if (
-      !Number.isInteger(month) ||
-      month < 1 ||
-      month > 12 ||
-      !Number.isInteger(day) ||
-      day < 1 ||
-      day > 31
-    ) {
-      res.status(400).json({ error: 'Invalid month or day' });
-      return;
-    }
-    const db = getDb();
-    const rows = db
-      .prepare(
+  app.get(
+    '/api/timetable/today',
+    asyncHandler(async (_req, res) => {
+      setNoStoreHeaders(res);
+      try {
+        const payload = await buildTodayTimetablePayload(false);
+        res.json(payload);
+      } catch {
+        try {
+          const { buildClientFallbackTimetable } = await import(
+            '../src/utils/fallbackTimetable.ts'
+          );
+          const fallback = await buildClientFallbackTimetable();
+          res.json(fallback);
+        } catch (err) {
+          res.status(500).json({ error: (err as Error).message || 'Failed to load timetable' });
+        }
+      }
+    }),
+  );
+
+  app.get(
+    '/api/schedule/annual',
+    asyncHandler(async (_req, res) => {
+      setNoStoreHeaders(res);
+      try {
+        const db = await getDb();
+        const rows = await db.all<ScheduleRow>(
+          `SELECT id, month, day, fajr, asr, isha, is_default_pdf, updated_at FROM prayer_schedule ORDER BY month ASC, day ASC`,
+        );
+        res.json({
+          rows,
+          scheduleMeta: await getScheduleMeta(db),
+          karachiDate: getKarachiDateInfo().isoDate,
+        });
+      } catch {
+        const rows = PDF_ANNUAL_SCHEDULE.map((row, idx) => ({
+          id: idx + 1,
+          ...row,
+          is_default_pdf: 1,
+        }));
+        res.json({ rows, karachiDate: getKarachiDateInfo().isoDate });
+      }
+    }),
+  );
+
+  app.get(
+    '/api/timetable/date',
+    asyncHandler(async (req, res) => {
+      setNoStoreHeaders(res);
+      const month = Number(req.query.month);
+      const day = Number(req.query.day);
+      if (
+        !Number.isInteger(month) ||
+        month < 1 ||
+        month > 12 ||
+        !Number.isInteger(day) ||
+        day < 1 ||
+        day > 31
+      ) {
+        res.status(400).json({ error: 'Invalid month or day' });
+        return;
+      }
+      const db = await getDb();
+      const rows = await db.all<ScheduleRow>(
         `SELECT id, month, day, fajr, asr, isha, is_default_pdf FROM prayer_schedule ORDER BY month ASC, day ASC`,
-      )
-      .all() as unknown as ScheduleRow[];
-    const resolved = resolveAnnualTimingsForDate(rows, month, day);
-    const settings = db.prepare(`SELECT zuhr_fixed_time FROM mosque_settings WHERE id = 1`).get() as {
-      zuhr_fixed_time: string;
-    };
-    res.json({
-      month,
-      day,
-      fajr: resolved.fajr,
-      zuhr: settings.zuhr_fixed_time || '13:30',
-      asr: resolved.asr,
-      isha: resolved.isha,
-      effectiveFrom: resolved.effectiveFrom,
-    });
-  });
+      );
+      const resolved = resolveAnnualTimingsForDate(rows, month, day);
+      const settings = (await db.get<{ zuhr_fixed_time: string }>(
+        `SELECT zuhr_fixed_time FROM mosque_settings WHERE id = 1`,
+      )) ?? { zuhr_fixed_time: '13:30' };
+      res.json({
+        month,
+        day,
+        fajr: resolved.fajr,
+        zuhr: settings.zuhr_fixed_time || '13:30',
+        asr: resolved.asr,
+        isha: resolved.isha,
+        effectiveFrom: resolved.effectiveFrom,
+      });
+    }),
+  );
 
   // Notification subscriptions (visitor opt-in)
-  app.post('/api/notifications/subscribe', (req, res) => {
-    const { endpointOrToken, deviceLabel } = req.body || {};
-    if (!endpointOrToken || typeof endpointOrToken !== 'string') {
-      res.status(400).json({ error: 'Valid subscription token is required' });
-      return;
-    }
-    const db = getDb();
-    db.prepare(
-      `INSERT INTO notification_subscriptions (endpoint_or_token, device_label, is_active)
-       VALUES (?, ?, 1)
-       ON CONFLICT(endpoint_or_token) DO UPDATE SET is_active = 1, device_label = excluded.device_label`,
-    ).run(endpointOrToken.slice(0, 500), String(deviceLabel || 'Web Browser').slice(0, 100));
-    res.json({ subscribed: true });
-  });
+  app.post(
+    '/api/notifications/subscribe',
+    asyncHandler(async (req, res) => {
+      const { endpointOrToken, deviceLabel } = req.body || {};
+      if (!endpointOrToken || typeof endpointOrToken !== 'string') {
+        res.status(400).json({ error: 'Valid subscription token is required' });
+        return;
+      }
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
+      await db.run(
+        `INSERT INTO notification_subscriptions (endpoint_or_token, device_label, is_active)
+         VALUES (?, ?, 1)
+         ON CONFLICT(endpoint_or_token) DO UPDATE SET is_active = 1, device_label = excluded.device_label`,
+        endpointOrToken.slice(0, 500),
+        String(deviceLabel || 'Web Browser').slice(0, 100),
+      );
+      res.json({ subscribed: true });
+    }),
+  );
 
-  app.post('/api/notifications/unsubscribe', (req, res) => {
-    const { endpointOrToken } = req.body || {};
-    if (!endpointOrToken || typeof endpointOrToken !== 'string') {
-      res.status(400).json({ error: 'Subscription token is required' });
-      return;
-    }
-    const db = getDb();
-    db.prepare(`UPDATE notification_subscriptions SET is_active = 0 WHERE endpoint_or_token = ?`).run(
-      endpointOrToken.slice(0, 500),
-    );
-    res.json({ subscribed: false });
-  });
+  app.post(
+    '/api/notifications/unsubscribe',
+    asyncHandler(async (req, res) => {
+      const { endpointOrToken } = req.body || {};
+      if (!endpointOrToken || typeof endpointOrToken !== 'string') {
+        res.status(400).json({ error: 'Subscription token is required' });
+        return;
+      }
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
+      await db.run(
+        `UPDATE notification_subscriptions SET is_active = 0 WHERE endpoint_or_token = ?`,
+        endpointOrToken.slice(0, 500),
+      );
+      res.json({ subscribed: false });
+    }),
+  );
 
-  app.get('/api/notifications/latest', (req, res) => {
-    const rawSinceId = Number(req.query.sinceId || 0);
-    const safeSinceId = Number.isInteger(rawSinceId) && rawSinceId >= 0 ? rawSinceId : 0;
-    const db = getDb();
-    const rows = db
-      .prepare(
+  app.get(
+    '/api/notifications/latest',
+    asyncHandler(async (req, res) => {
+      setNoStoreHeaders(res);
+      const rawSinceId = Number(req.query.sinceId || 0);
+      const safeSinceId = Number.isInteger(rawSinceId) && rawSinceId >= 0 ? rawSinceId : 0;
+      const db = await getDb();
+      const rows = await db.all(
         `SELECT id, announcement_id, title, body, created_at FROM notification_dispatches WHERE id > ? ORDER BY id DESC LIMIT 10`,
-      )
-      .all(safeSinceId);
-    res.json({ dispatches: rows });
-  });
+        safeSinceId,
+      );
+      res.json({ dispatches: rows });
+    }),
+  );
 
   // Public platform data (Ramadan, Mosque Info, Events)
-  app.get('/api/platform/public', (_req, res) => {
-    res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=300');
-    try {
-      const db = getDb();
-      const todayIso = getKarachiDateInfo().isoDate;
+  app.get(
+    '/api/platform/public',
+    asyncHandler(async (_req, res) => {
+      setNoStoreHeaders(res);
+      try {
+        const db = await getDb();
+        const todayIso = getKarachiDateInfo().isoDate;
 
-      const ramadanSettings = db.prepare(`SELECT * FROM ramadan_settings WHERE id = 1`).get();
-      const ramadanCalendar = db
-        .prepare(`SELECT * FROM ramadan_calendar ORDER BY day_number ASC`)
-        .all();
-      const mosqueInfo = db.prepare(`SELECT * FROM mosque_info WHERE id = 1`).get();
-      const events = db
-        .prepare(
+        const ramadanSettings = await db.get(`SELECT * FROM ramadan_settings WHERE id = 1`);
+        const ramadanCalendar = await db.all(
+          `SELECT * FROM ramadan_calendar ORDER BY day_number ASC`,
+        );
+        const mosqueInfo = await db.get(`SELECT * FROM mosque_info WHERE id = 1`);
+        const events = await db.all(
           `SELECT * FROM mosque_events
            WHERE is_published = 1
              AND (event_date = '' OR event_date >= ?)
            ORDER BY CASE WHEN event_date = '' THEN 1 ELSE 0 END ASC, event_date ASC, id DESC`,
-        )
-        .all(todayIso);
+          todayIso,
+        );
 
-      res.json({
-        ramadan: {
-          settings: ramadanSettings,
-          calendar: ramadanCalendar,
-        },
-        mosqueInfo,
-        events,
-        karachiDate: todayIso,
-      });
-    } catch (err) {
-      res.status(500).json({ error: (err as Error).message || 'Failed to load platform data' });
-    }
-  });
+        res.json({
+          ramadan: {
+            settings: ramadanSettings,
+            calendar: ramadanCalendar,
+          },
+          mosqueInfo,
+          events,
+          karachiDate: todayIso,
+        });
+      } catch (err) {
+        res.status(500).json({ error: (err as Error).message || 'Failed to load platform data' });
+      }
+    }),
+  );
 
   // Monthly Prayer Calendar (combining Masjid-e-Bilal fixed Zuhr & annual Jamaat schedule with AlAdhan Karachi timings)
-  app.get('/api/timetable/month', async (req, res) => {
-    const nowKarachi = getKarachiDateInfo();
-    const year = Number(req.query.year || nowKarachi.year);
-    const month = Number(req.query.month || nowKarachi.month);
-    if (!Number.isInteger(year) || year < 2020 || year > 2050 || !Number.isInteger(month) || month < 1 || month > 12) {
-      res.status(400).json({ error: 'Valid year and month are required' });
-      return;
-    }
+  app.get(
+    '/api/timetable/month',
+    asyncHandler(async (req, res) => {
+      const nowKarachi = getKarachiDateInfo();
+      const year = Number(req.query.year || nowKarachi.year);
+      const month = Number(req.query.month || nowKarachi.month);
+      if (
+        !Number.isInteger(year) ||
+        year < 2020 ||
+        year > 2050 ||
+        !Number.isInteger(month) ||
+        month < 1 ||
+        month > 12
+      ) {
+        res.status(400).json({ error: 'Valid year and month are required' });
+        return;
+      }
 
-    res.setHeader('Cache-Control', 'public, max-age=600, s-maxage=3600, stale-while-revalidate=86400');
-    try {
-      const db = getDb();
-      const settings = db
-        .prepare(`SELECT zuhr_fixed_time, maghrib_offset_minutes, karachi_city, karachi_country, calculation_method FROM mosque_settings WHERE id = 1`)
-        .get() as {
+      res.setHeader(
+        'Cache-Control',
+        'public, max-age=600, s-maxage=3600, stale-while-revalidate=86400',
+      );
+      try {
+        const db = await getDb();
+        const settings = (await db.get<{
           zuhr_fixed_time: string;
           maghrib_offset_minutes: number;
           karachi_city: string;
           karachi_country: string;
           calculation_method: number;
+        }>(
+          `SELECT zuhr_fixed_time, maghrib_offset_minutes, karachi_city, karachi_country, calculation_method FROM mosque_settings WHERE id = 1`,
+        )) ?? {
+          zuhr_fixed_time: '13:30',
+          maghrib_offset_minutes: 0,
+          karachi_city: 'Karachi',
+          karachi_country: 'Pakistan',
+          calculation_method: 1,
         };
-      const hijriAdj = db
-        .prepare(`SELECT adjustment_days FROM hijri_date_settings WHERE id = 1`)
-        .get() as { adjustment_days: number };
-      const scheduleRows = db
-        .prepare(`SELECT id, month, day, fajr, asr, isha, is_default_pdf FROM prayer_schedule ORDER BY month ASC, day ASC`)
-        .all() as unknown as ScheduleRow[];
+        const hijriAdj = await db.get<{ adjustment_days: number }>(
+          `SELECT adjustment_days FROM hijri_date_settings WHERE id = 1`,
+        );
+        const scheduleRows = await db.all<ScheduleRow>(
+          `SELECT id, month, day, fajr, asr, isha, is_default_pdf FROM prayer_schedule ORDER BY month ASC, day ASC`,
+        );
 
-      const city = settings.karachi_city || 'Karachi';
-      const country = settings.karachi_country || 'Pakistan';
-      const method = settings.calculation_method || 1;
-      const adj = hijriAdj?.adjustment_days || 0;
-      const offset = Number(settings.maghrib_offset_minutes || 0);
-      const zuhr24 = settings.zuhr_fixed_time || '13:30';
+        const city = settings.karachi_city || 'Karachi';
+        const country = settings.karachi_country || 'Pakistan';
+        const method = Number(settings.calculation_method || 1);
+        const adj = Number(hijriAdj?.adjustment_days || 0);
+        const offset = Number(settings.maghrib_offset_minutes || 0);
+        const zuhr24 = settings.zuhr_fixed_time || '13:30';
 
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 5000);
-      let apiDays: Array<{
-        timings?: Record<string, string>;
-        date?: {
-          gregorian?: { day?: string; weekday?: { en?: string } };
-          hijri?: { day?: string; month?: { en?: string; ar?: string } };
-        };
-      }> = [];
-      let apiSource: 'aladhan' | 'fallback' = 'aladhan';
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 5000);
+        let apiDays: Array<{
+          timings?: Record<string, string>;
+          date?: {
+            gregorian?: { day?: string; weekday?: { en?: string } };
+            hijri?: { day?: string; month?: { en?: string; ar?: string } };
+          };
+        }> = [];
+        let apiSource: 'aladhan' | 'fallback' = 'aladhan';
 
-      try {
-        const url = `https://api.aladhan.com/v1/calendarByCity/${year}/${month}?city=${encodeURIComponent(city)}&country=${encodeURIComponent(country)}&method=${method}&school=1&adjustment=${adj}`;
-        const response = await fetch(url, { signal: controller.signal });
-        if (response.ok) {
-          const json = (await response.json()) as { data?: typeof apiDays };
-          apiDays = Array.isArray(json.data) ? json.data : [];
-        } else {
+        try {
+          const url = `https://api.aladhan.com/v1/calendarByCity/${year}/${month}?city=${encodeURIComponent(city)}&country=${encodeURIComponent(country)}&method=${method}&school=1&adjustment=${adj}`;
+          const response = await fetch(url, { signal: controller.signal });
+          if (response.ok) {
+            const json = (await response.json()) as { data?: typeof apiDays };
+            apiDays = Array.isArray(json.data) ? json.data : [];
+          } else {
+            apiSource = 'fallback';
+          }
+        } catch {
           apiSource = 'fallback';
+        } finally {
+          clearTimeout(timer);
         }
-      } catch {
-        apiSource = 'fallback';
-      } finally {
-        clearTimeout(timer);
+
+        const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+        const days = [];
+        for (let d = 1; d <= daysInMonth; d++) {
+          const annual = resolveAnnualTimingsForDate(scheduleRows, month, d);
+          const apiDay = apiDays[d - 1];
+          const t = apiDay?.timings || {};
+          const sunset24 = cleanAlAdhanHhMm(t.Sunset || t.Maghrib);
+          const maghrib24 = sunset24 ? addMinutesTo24Time(sunset24, offset) : '';
+          const dateIso = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          const weekdayFallback = new Date(Date.UTC(year, month - 1, d)).toLocaleDateString(
+            'en-US',
+            {
+              weekday: 'short',
+              timeZone: 'UTC',
+            },
+          );
+
+          days.push({
+            dateIso,
+            day: d,
+            weekday: apiDay?.date?.gregorian?.weekday?.en?.slice(0, 3) || weekdayFallback,
+            hijriDay: apiDay?.date?.hijri?.day || '',
+            hijriMonthEn: apiDay?.date?.hijri?.month?.en || '',
+            hijriMonthAr: apiDay?.date?.hijri?.month?.ar || '',
+            fajrJamaat: formatTime24To12(annual.fajr),
+            zuhrJamaat: formatTime24To12(zuhr24),
+            asrJamaat: formatTime24To12(annual.asr),
+            maghribJamaat: maghrib24 ? formatTime24To12(maghrib24) : '—',
+            ishaJamaat: formatTime24To12(annual.isha),
+            fajrAzan: cleanAlAdhanHhMm(t.Fajr) ? formatTime24To12(cleanAlAdhanHhMm(t.Fajr)) : '—',
+            sunrise: cleanAlAdhanHhMm(t.Sunrise)
+              ? formatTime24To12(cleanAlAdhanHhMm(t.Sunrise))
+              : '—',
+            dhuhrAzan: cleanAlAdhanHhMm(t.Dhuhr)
+              ? formatTime24To12(cleanAlAdhanHhMm(t.Dhuhr))
+              : '—',
+            asrAzan: cleanAlAdhanHhMm(t.Asr) ? formatTime24To12(cleanAlAdhanHhMm(t.Asr)) : '—',
+            sunset: sunset24 ? formatTime24To12(sunset24) : '—',
+            maghribAzan: cleanAlAdhanHhMm(t.Maghrib)
+              ? formatTime24To12(cleanAlAdhanHhMm(t.Maghrib))
+              : '—',
+            ishaAzan: cleanAlAdhanHhMm(t.Isha) ? formatTime24To12(cleanAlAdhanHhMm(t.Isha)) : '—',
+          });
+        }
+
+        res.json({ year, month, source: apiSource, city, days });
+      } catch (err) {
+        res.status(500).json({ error: (err as Error).message || 'Unable to load monthly calendar' });
       }
-
-      const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
-      const days = [];
-      for (let d = 1; d <= daysInMonth; d++) {
-        const annual = resolveAnnualTimingsForDate(scheduleRows, month, d);
-        const apiDay = apiDays[d - 1];
-        const t = apiDay?.timings || {};
-        const sunset24 = cleanAlAdhanHhMm(t.Sunset || t.Maghrib);
-        const maghrib24 = sunset24 ? addMinutesTo24Time(sunset24, offset) : '';
-        const dateIso = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        const weekdayFallback = new Date(Date.UTC(year, month - 1, d)).toLocaleDateString('en-US', {
-          weekday: 'short',
-          timeZone: 'UTC',
-        });
-
-        days.push({
-          dateIso,
-          day: d,
-          weekday: apiDay?.date?.gregorian?.weekday?.en?.slice(0, 3) || weekdayFallback,
-          hijriDay: apiDay?.date?.hijri?.day || '',
-          hijriMonthEn: apiDay?.date?.hijri?.month?.en || '',
-          hijriMonthAr: apiDay?.date?.hijri?.month?.ar || '',
-          fajrJamaat: formatTime24To12(annual.fajr),
-          zuhrJamaat: formatTime24To12(zuhr24),
-          asrJamaat: formatTime24To12(annual.asr),
-          maghribJamaat: maghrib24 ? formatTime24To12(maghrib24) : '—',
-          ishaJamaat: formatTime24To12(annual.isha),
-          fajrAzan: cleanAlAdhanHhMm(t.Fajr) ? formatTime24To12(cleanAlAdhanHhMm(t.Fajr)) : '—',
-          sunrise: cleanAlAdhanHhMm(t.Sunrise) ? formatTime24To12(cleanAlAdhanHhMm(t.Sunrise)) : '—',
-          dhuhrAzan: cleanAlAdhanHhMm(t.Dhuhr) ? formatTime24To12(cleanAlAdhanHhMm(t.Dhuhr)) : '—',
-          asrAzan: cleanAlAdhanHhMm(t.Asr) ? formatTime24To12(cleanAlAdhanHhMm(t.Asr)) : '—',
-          sunset: sunset24 ? formatTime24To12(sunset24) : '—',
-          maghribAzan: cleanAlAdhanHhMm(t.Maghrib) ? formatTime24To12(cleanAlAdhanHhMm(t.Maghrib)) : '—',
-          ishaAzan: cleanAlAdhanHhMm(t.Isha) ? formatTime24To12(cleanAlAdhanHhMm(t.Isha)) : '—',
-        });
-      }
-
-      res.json({ year, month, source: apiSource, city, days });
-    } catch (err) {
-      res.status(500).json({ error: (err as Error).message || 'Unable to load monthly calendar' });
-    }
-  });
+    }),
+  );
 
   // Public contact form submission
-  app.post('/api/contact', (req, res) => {
-    const ipKey = `contact:${req.ip || req.headers['x-forwarded-for'] || 'unknown'}`;
-    if (!checkRateLimit(ipKey, 6, 15 * 60 * 1000)) {
-      res.status(429).json({ error: 'Too many messages submitted. Please wait a few minutes and try again.' });
-      return;
-    }
-    const { senderName, senderEmail, senderPhone, subject, message } = req.body || {};
-    const name = String(senderName || '').trim();
-    const body = String(message || '').trim();
-    if (!name || name.length < 2 || !body || body.length < 5) {
-      res.status(400).json({ error: 'Please provide your name and a message.' });
-      return;
-    }
-    const db = getDb();
-    db.prepare(
-      `INSERT INTO contact_messages (sender_name, sender_email, sender_phone, subject, message)
-       VALUES (?, ?, ?, ?, ?)`,
-    ).run(
-      name.slice(0, 120),
-      String(senderEmail || '').trim().slice(0, 160),
-      String(senderPhone || '').trim().slice(0, 40),
-      String(subject || 'General Inquiry').trim().slice(0, 160),
-      body.slice(0, 2000),
-    );
-    res.json({ ok: true });
-  });
+  app.post(
+    '/api/contact',
+    asyncHandler(async (req, res) => {
+      const ipKey = `contact:${req.ip || req.headers['x-forwarded-for'] || 'unknown'}`;
+      if (!checkRateLimit(ipKey, 6, 15 * 60 * 1000)) {
+        res
+          .status(429)
+          .json({ error: 'Too many messages submitted. Please wait a few minutes and try again.' });
+        return;
+      }
+      const { senderName, senderEmail, senderPhone, subject, message } = req.body || {};
+      const name = String(senderName || '').trim();
+      const body = String(message || '').trim();
+      if (!name || name.length < 2 || !body || body.length < 5) {
+        res.status(400).json({ error: 'Please provide your name and a message.' });
+        return;
+      }
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
+      await db.run(
+        `INSERT INTO contact_messages (sender_name, sender_email, sender_phone, subject, message)
+         VALUES (?, ?, ?, ?, ?)`,
+        name.slice(0, 120),
+        String(senderEmail || '').trim().slice(0, 160),
+        String(senderPhone || '').trim().slice(0, 40),
+        String(subject || 'General Inquiry').trim().slice(0, 160),
+        body.slice(0, 2000),
+      );
+      res.json({ ok: true });
+    }),
+  );
 
   // ---------------------------------------------------------------------------
   // ADMIN AUTH ROUTES
   // ---------------------------------------------------------------------------
 
-  app.get('/api/admin/session', (req, res) => {
-    try {
-      const admin = getAuthenticatedAdmin(req);
-      if (!admin) {
-        res.json({ authenticated: false });
+  app.get(
+    '/api/admin/session',
+    asyncHandler(async (req, res) => {
+      const storage = getStorageStatus();
+      const envConfig = getEnvAdminConfig();
+      const sessionSecretConfigured = isSessionSecretConfigured();
+
+      try {
+        const admin = await getAuthenticatedAdmin(req);
+        if (admin) {
+          res.json({
+            authenticated: true,
+            username: admin.username,
+            email: admin.email || '',
+            role: admin.role,
+            needsSetup: false,
+            persistentStorage: storage.persistent,
+            storageDialect: storage.dialect,
+            sessionSecretConfigured,
+            envAdminConfigured: envConfig.hasConfiguredPassword,
+          });
+          return;
+        }
+
+        let adminCount = 0;
+        try {
+          const db = await getDb();
+          const row = await db.get<{ count: number | string }>(
+            `SELECT COUNT(*) AS count FROM admin_users`,
+          );
+          adminCount = Number(row?.count ?? 0);
+        } catch {
+          adminCount = 0;
+        }
+
+        const needsSetup =
+          storage.persistent && !envConfig.hasConfiguredPassword && adminCount === 0;
+
+        res.json({
+          authenticated: false,
+          needsSetup,
+          persistentStorage: storage.persistent,
+          storageDialect: storage.dialect,
+          sessionSecretConfigured,
+          envAdminConfigured: envConfig.hasConfiguredPassword,
+        });
+      } catch {
+        res.json({
+          authenticated: false,
+          needsSetup: false,
+          persistentStorage: storage.persistent,
+          storageDialect: storage.dialect,
+          sessionSecretConfigured,
+          envAdminConfigured: envConfig.hasConfiguredPassword,
+        });
+      }
+    }),
+  );
+
+  app.post(
+    '/api/admin/setup',
+    asyncHandler(async (req, res) => {
+      const ipKey = `setup:${req.ip || req.headers['x-forwarded-for'] || 'unknown'}`;
+      if (!checkRateLimit(ipKey, 10, 10 * 60 * 1000)) {
+        res.status(429).json({ error: 'Too many setup attempts. Please try again later.' });
         return;
       }
-      res.json({ authenticated: true, username: admin.username, role: admin.role });
-    } catch {
-      res.json({ authenticated: false });
-    }
-  });
 
-  app.post('/api/admin/login', (req, res) => {
-    const ipKey = `login:${req.ip || req.headers['x-forwarded-for'] || 'unknown'}`;
-    if (!checkRateLimit(ipKey, 20, 10 * 60 * 1000)) {
-      res.status(429).json({ error: 'Too many login attempts. Please wait a few minutes and try again.' });
-      return;
-    }
-    const { username, password } = req.body || {};
-    const cleanUser = String(username || '').trim();
-    const rawPass = String(password || '');
-    const trimmedPass = rawPass.trim();
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
 
-    if (!cleanUser || !rawPass) {
-      res.status(400).json({ error: 'Username and password are required' });
-      return;
-    }
-    const db = getDb();
-    const user = db
-      .prepare(
-        `SELECT id, username, password_hash, salt, role FROM admin_users WHERE LOWER(username) = LOWER(?)`,
-      )
-      .get(cleanUser) as
-      | { id: number; username: string; password_hash: string; salt: string; role: string }
-      | undefined;
+      const envConfig = getEnvAdminConfig();
+      if (envConfig.hasConfiguredPassword) {
+        res.status(409).json({
+          error:
+            'Administrator account is managed by environment configuration. Sign in with your configured credentials.',
+        });
+        return;
+      }
 
-    const passwordMatches =
-      Boolean(user) &&
-      (verifyPassword(rawPass, user!.password_hash, user!.salt) ||
-        (trimmedPass !== rawPass && verifyPassword(trimmedPass, user!.password_hash, user!.salt)));
+      const { username, email, password } = req.body || {};
+      const cleanUser = String(username || '').trim();
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      const rawPass = String(password || '');
 
-    if (!user || !passwordMatches) {
-      res.status(401).json({ error: 'Invalid administrator credentials' });
-      return;
-    }
+      if (cleanUser.length < 2 || cleanUser.length > 64) {
+        res.status(400).json({ error: 'Admin username must be 2 to 64 characters.' });
+        return;
+      }
+      if (rawPass.length < 8) {
+        res.status(400).json({ error: 'Admin password must be at least 8 characters.' });
+        return;
+      }
 
-    const token = createSessionToken({ userId: user.id, username: user.username, role: user.role });
-    setSessionCookie(req, res, token);
-    res.json({ authenticated: true, username: user.username, role: user.role, token });
-  });
+      const created = await db.transaction(async (tx) => {
+        const countRow = await tx.get<{ count: number | string }>(
+          `SELECT COUNT(*) AS count FROM admin_users`,
+        );
+        if (Number(countRow?.count ?? 0) > 0) {
+          return null;
+        }
+        const { hash, salt } = hashPassword(rawPass);
+        const inserted = await tx.run(
+          `INSERT INTO admin_users (username, email, password_hash, salt, role, is_default_seeded)
+           VALUES (?, ?, ?, ?, 'administrator', 0)`,
+          cleanUser,
+          cleanEmail,
+          hash,
+          salt,
+        );
+        return {
+          id: Number(inserted.lastInsertRowid),
+          username: cleanUser,
+          email: cleanEmail,
+          role: 'administrator',
+        };
+      });
 
-  app.post('/api/admin/logout', (req, res) => {
-    clearSessionCookie(req, res);
-    res.json({ ok: true });
-  });
+      if (!created) {
+        res.status(409).json({
+          error: 'An administrator account already exists. Please sign in instead.',
+        });
+        return;
+      }
 
-  app.post('/api/admin/change-password', requireAdmin, (req, res) => {
-    const admin = (req as express.Request & { admin: { userId: number } }).admin;
-    const { currentPassword, newPassword } = req.body || {};
-    if (!currentPassword || !newPassword || String(newPassword).length < 8) {
-      res.status(400).json({ error: 'New password must be at least 8 characters' });
-      return;
-    }
-    const db = getDb();
-    const user = db
-      .prepare(`SELECT id, password_hash, salt FROM admin_users WHERE id = ?`)
-      .get(admin.userId) as { id: number; password_hash: string; salt: string };
-    if (!verifyPassword(String(currentPassword), user.password_hash, user.salt)) {
-      res.status(403).json({ error: 'Current password is incorrect' });
-      return;
-    }
-    const { hash, salt } = hashPassword(String(newPassword));
-    db.prepare(
-      `UPDATE admin_users SET password_hash = ?, salt = ?, is_default_seeded = 0 WHERE id = ?`,
-    ).run(hash, salt, admin.userId);
-    res.json({ ok: true });
-  });
+      const token = await createSessionToken({
+        userId: created.id,
+        username: created.username,
+        email: created.email,
+        role: created.role,
+      });
+      setSessionCookie(req, res, token);
+      res.status(201).json({
+        authenticated: true,
+        username: created.username,
+        email: created.email,
+        role: created.role,
+        token,
+        persistentStorage: db.isPersistent,
+      });
+    }),
+  );
+
+  app.post(
+    '/api/admin/login',
+    asyncHandler(async (req, res) => {
+      const ipKey = `login:${req.ip || req.headers['x-forwarded-for'] || 'unknown'}`;
+      if (!checkRateLimit(ipKey, 20, 10 * 60 * 1000)) {
+        res
+          .status(429)
+          .json({ error: 'Too many login attempts. Please wait a few minutes and try again.' });
+        return;
+      }
+      const { username, email, password } = req.body || {};
+      const cleanIdentifier = String(username || email || '').trim();
+      const rawPass = String(password || '');
+      const trimmedPass = rawPass.trim();
+
+      if (!cleanIdentifier || !rawPass) {
+        res.status(400).json({ error: 'Username/email and password are required' });
+        return;
+      }
+      const db = await getDb();
+      const countRow = await db.get<{ count: number | string }>(
+        `SELECT COUNT(*) AS count FROM admin_users`,
+      );
+      if (Number(countRow?.count ?? 0) === 0) {
+        res.status(401).json({
+          error:
+            'No administrator account is configured on this deployment yet. Configure ADMIN_INITIAL_USERNAME, ADMIN_INITIAL_EMAIL, ADMIN_INITIAL_PASSWORD and DATABASE_URL in Vercel, or initialize your admin account first.',
+        });
+        return;
+      }
+
+      const user = await db.get<{
+        id: number;
+        username: string;
+        email: string;
+        password_hash: string;
+        salt: string;
+        role: string;
+      }>(
+        `SELECT id, username, email, password_hash, salt, role
+         FROM admin_users
+         WHERE LOWER(username) = LOWER(?)
+            OR (email <> '' AND LOWER(email) = LOWER(?))
+         LIMIT 1`,
+        cleanIdentifier,
+        cleanIdentifier,
+      );
+
+      const passwordMatches =
+        Boolean(user) &&
+        (verifyPassword(rawPass, user!.password_hash, user!.salt) ||
+          (trimmedPass !== rawPass && verifyPassword(trimmedPass, user!.password_hash, user!.salt)));
+
+      if (!user || !passwordMatches) {
+        res.status(401).json({ error: 'Invalid administrator credentials' });
+        return;
+      }
+
+      const token = await createSessionToken({
+        userId: user.id,
+        username: user.username,
+        email: user.email,
+        role: user.role,
+      });
+      setSessionCookie(req, res, token);
+      res.json({
+        authenticated: true,
+        username: user.username,
+        email: user.email,
+        role: user.role,
+        token,
+        persistentStorage: db.isPersistent,
+      });
+    }),
+  );
+
+  app.post(
+    '/api/admin/logout',
+    asyncHandler(async (req, res) => {
+      await revokeRequestSession(req);
+      clearSessionCookie(req, res);
+      res.json({ ok: true });
+    }),
+  );
+
+  app.post(
+    '/api/admin/change-password',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const admin = (req as express.Request & { admin: { userId: number; username: string } }).admin;
+      const { currentPassword, newPassword } = req.body || {};
+      if (!currentPassword || !newPassword || String(newPassword).length < 8) {
+        res.status(400).json({ error: 'New password must be at least 8 characters' });
+        return;
+      }
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
+      const user = await db.get<{ id: number; password_hash: string; salt: string }>(
+        `SELECT id, password_hash, salt FROM admin_users WHERE id = ?`,
+        admin.userId,
+      );
+      if (!user || !verifyPassword(String(currentPassword), user.password_hash, user.salt)) {
+        res.status(403).json({ error: 'Current password is incorrect' });
+        return;
+      }
+      const { hash, salt } = hashPassword(String(newPassword));
+      await db.run(
+        `UPDATE admin_users SET password_hash = ?, salt = ?, is_default_seeded = 0 WHERE id = ?`,
+        hash,
+        salt,
+        admin.userId,
+      );
+      await logAdminActivity(db, admin.username, 'change_password', 'security', 'Updated password');
+      res.json({ ok: true });
+    }),
+  );
 
   // ---------------------------------------------------------------------------
   // PROTECTED ADMIN PANEL ROUTES
   // ---------------------------------------------------------------------------
 
-  app.get('/api/admin/overview', requireAdmin, async (_req, res) => {
-    try {
-      const db = getDb();
-      const timetable = await buildTodayTimetablePayload(false);
-      const settings = db.prepare(`SELECT * FROM mosque_settings WHERE id = 1`).get();
-      const overrides = db.prepare(`SELECT * FROM prayer_overrides`).all();
-      const schedule = db
-        .prepare(
+  app.get(
+    '/api/admin/overview',
+    requireAdmin,
+    asyncHandler(async (_req, res) => {
+      try {
+        const db = await getDb();
+        const storage = getStorageStatus();
+        const timetable = await buildTodayTimetablePayload(false);
+        const settings = await db.get(`SELECT * FROM mosque_settings WHERE id = 1`);
+        const overrides = await db.all(`SELECT * FROM prayer_overrides`);
+        const schedule = await db.all(
           `SELECT id, month, day, fajr, asr, isha, is_default_pdf, updated_at FROM prayer_schedule ORDER BY month ASC, day ASC`,
-        )
-        .all();
-      const hijriSettings = db.prepare(`SELECT * FROM hijri_date_settings WHERE id = 1`).get();
-      const qazaSettings = db.prepare(`SELECT * FROM qaza_settings WHERE id = 1`).get();
-      const announcements = db.prepare(`SELECT * FROM announcements ORDER BY id DESC`).all();
-      const eid = db.prepare(`SELECT * FROM eid_prayer WHERE id = 1`).get();
-      const subCount = db
-        .prepare(`SELECT COUNT(*) AS count FROM notification_subscriptions WHERE is_active = 1`)
-        .get() as { count: number };
+        );
+        const hijriSettings = await db.get(`SELECT * FROM hijri_date_settings WHERE id = 1`);
+        const qazaSettings = await db.get(`SELECT * FROM qaza_settings WHERE id = 1`);
+        const announcements = await db.all(`SELECT * FROM announcements ORDER BY id DESC`);
+        const eid = await db.get(`SELECT * FROM eid_prayer WHERE id = 1`);
+        const subCount = (await db.get<{ count: number | string }>(
+          `SELECT COUNT(*) AS count FROM notification_subscriptions WHERE is_active = 1`,
+        )) ?? { count: 0 };
 
-      res.json({
-        timetable,
-        settings,
-        overrides,
-        schedule,
-        hijriSettings,
-        qazaSettings,
-        announcements,
-        eid,
-        activeSubscribers: subCount.count,
-      });
-    } catch (err) {
-      res.status(500).json({ error: (err as Error).message });
-    }
-  });
+        res.json({
+          timetable,
+          settings,
+          overrides,
+          schedule,
+          hijriSettings,
+          qazaSettings,
+          announcements,
+          eid,
+          activeSubscribers: Number(subCount.count ?? 0),
+          storageStatus: storage,
+          sessionSecretConfigured: isSessionSecretConfigured(),
+        });
+      } catch (err) {
+        res.status(500).json({ error: (err as Error).message });
+      }
+    }),
+  );
 
   // Update active prayer manual overrides (Fajr, Zuhr, Asr, Maghrib, Isha)
-  app.put('/api/admin/overrides', requireAdmin, (req, res) => {
-    const { prayerName, overrideTime, isActive } = req.body || {};
-    const allowed = ['fajr', 'zuhr', 'asr', 'maghrib', 'isha'];
-    if (!allowed.includes(prayerName)) {
-      res.status(400).json({ error: 'Invalid prayer name' });
-      return;
-    }
-    if (isActive && (!overrideTime || !isValidTime24(String(overrideTime)))) {
-      res.status(400).json({ error: 'Valid HH:MM 24-hour time is required when override is active' });
-      return;
-    }
-    const db = getDb();
-    db.prepare(
-      `UPDATE prayer_overrides SET override_time = ?, is_active = ?, updated_at = datetime('now') WHERE prayer_name = ?`,
-    ).run(overrideTime ? String(overrideTime) : null, isActive ? 1 : 0, prayerName);
-    res.json({ ok: true });
-  });
-
-  app.post('/api/admin/overrides/reset-all', requireAdmin, (_req, res) => {
-    const db = getDb();
-    db.prepare(
-      `UPDATE prayer_overrides SET override_time = NULL, is_active = 0, updated_at = datetime('now')`,
-    ).run();
-    res.json({ ok: true });
-  });
-
-  // Annual Schedule Management (CRUD + Validation + Backups + Rollback + History + CSV/XLSX)
-  app.post('/api/admin/schedule', requireAdmin, (req, res) => {
-    const admin = (req as express.Request & { admin: { username: string } }).admin;
-    const { month, day, fajr, asr, isha } = req.body || {};
-    const m = Number(month);
-    const d = Number(day);
-    if (!isValidMonthDay(m, d)) {
-      res.status(400).json({ error: `Invalid calendar date (month ${m}, day ${d}).` });
-      return;
-    }
-    const clean = (val: unknown, label: string): string | null => {
-      if (val === null || val === undefined || val === '') return null;
-      const str = String(val).trim();
-      if (!isValidTime24(str)) throw new Error(`Invalid ${label} time format: ${str}`);
-      return str;
-    };
-    try {
-      const f = clean(fajr, 'Fajr');
-      const a = clean(asr, 'Asr');
-      const i = clean(isha, 'Isha');
-      if (!f && !a && !i) {
-        res.status(400).json({ error: 'Provide at least one prayer time (Fajr, Asr, or Isha).' });
+  app.put(
+    '/api/admin/overrides',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const admin = (req as express.Request & { admin: { username: string } }).admin;
+      const { prayerName, overrideTime, isActive } = req.body || {};
+      const allowed = ['fajr', 'zuhr', 'asr', 'maghrib', 'isha'];
+      if (!allowed.includes(prayerName)) {
+        res.status(400).json({ error: 'Invalid prayer name' });
         return;
       }
-      const db = getDb();
-      const existing = db
-        .prepare(`SELECT id FROM prayer_schedule WHERE month = ? AND day = ?`)
-        .get(m, d) as { id: number } | undefined;
-      if (existing) {
-        res.status(409).json({
-          error: `${formatMonthDay(m, d)} already exists in the schedule. Edit the existing row instead.`,
-        });
+      if (isActive && (!overrideTime || !isValidTime24(String(overrideTime)))) {
+        res
+          .status(400)
+          .json({ error: 'Valid HH:MM 24-hour time is required when override is active' });
         return;
       }
-      const result = db
-        .prepare(
-          `INSERT INTO prayer_schedule (month, day, fajr, asr, isha, is_default_pdf, updated_at)
-           VALUES (?, ?, ?, ?, ?, 0, datetime('now'))`,
-        )
-        .run(m, d, f, a, i);
-      touchScheduleUpdatedAt(db);
-
-      const dateLabel = formatMonthDay(m, d);
-      const entries: Array<[string, string | null]> = [
-        ['fajr', f],
-        ['asr', a],
-        ['isha', i],
-      ];
-      for (const [prayer, val] of entries) {
-        if (val) {
-          logScheduleHistory(db, {
-            adminUsername: admin.username,
-            action: 'create',
-            effectiveDate: dateLabel,
-            month: m,
-            day: d,
-            prayer,
-            oldValue: null,
-            newValue: formatTime24To12(val),
-          });
-        }
-      }
-      logAdminActivity(
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
+      await db.run(
+        `UPDATE prayer_overrides SET override_time = ?, is_active = ?, updated_at = CURRENT_TIMESTAMP WHERE prayer_name = ?`,
+        overrideTime ? String(overrideTime) : null,
+        isActive ? 1 : 0,
+        prayerName,
+      );
+      await logAdminActivity(
         db,
         admin.username,
-        'create',
-        'annual_schedule',
-        `${dateLabel}: Fajr ${f ? formatTime24To12(f) : '—'}, Asr ${a ? formatTime24To12(a) : '—'}, Isha ${i ? formatTime24To12(i) : '—'}`,
+        isActive ? 'override' : 'reset_override',
+        'timings',
+        `${prayerName}: ${isActive ? String(overrideTime) : 'default'}`,
       );
-      res.json({ ok: true, id: Number(result.lastInsertRowid) });
-    } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
-    }
-  });
+      res.json({ ok: true });
+    }),
+  );
 
-  app.put('/api/admin/schedule/:id', requireAdmin, (req, res) => {
-    const admin = (req as express.Request & { admin: { username: string } }).admin;
-    const id = Number(req.params.id);
-    const { month, day, fajr, asr, isha } = req.body || {};
-    const m = Number(month);
-    const d = Number(day);
-    if (!Number.isInteger(id) || !isValidMonthDay(m, d)) {
-      res.status(400).json({ error: 'Invalid schedule entry date or ID.' });
-      return;
-    }
-    const clean = (val: unknown, label: string): string | null => {
-      if (val === null || val === undefined || val === '') return null;
-      const str = String(val).trim();
-      if (!isValidTime24(str)) throw new Error(`Invalid ${label} time format: ${str}`);
-      return str;
-    };
-    try {
-      const f = clean(fajr, 'Fajr');
-      const a = clean(asr, 'Asr');
-      const i = clean(isha, 'Isha');
-      if (!f && !a && !i) {
-        res.status(400).json({ error: 'Keep at least one prayer time or delete the row instead.' });
+  app.post(
+    '/api/admin/overrides/reset-all',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const admin = (req as express.Request & { admin: { username: string } }).admin;
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
+      await db.run(
+        `UPDATE prayer_overrides SET override_time = NULL, is_active = 0, updated_at = CURRENT_TIMESTAMP`,
+      );
+      await logAdminActivity(db, admin.username, 'reset_all', 'timings', 'Reset all overrides');
+      res.json({ ok: true });
+    }),
+  );
+
+  // Annual Schedule Management (CRUD + Validation + Backups + Rollback + History + CSV/XLSX)
+  app.post(
+    '/api/admin/schedule',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const admin = (req as express.Request & { admin: { username: string } }).admin;
+      const { month, day, fajr, asr, isha } = req.body || {};
+      const m = Number(month);
+      const d = Number(day);
+      if (!isValidMonthDay(m, d)) {
+        res.status(400).json({ error: `Invalid calendar date (month ${m}, day ${d}).` });
         return;
       }
-      const db = getDb();
-      const current = db
-        .prepare(`SELECT id, month, day, fajr, asr, isha FROM prayer_schedule WHERE id = ?`)
-        .get(id) as ScheduleRow | undefined;
-      if (!current) {
-        res.status(404).json({ error: 'Schedule entry not found.' });
+      const clean = (val: unknown, label: string): string | null => {
+        if (val === null || val === undefined || val === '') return null;
+        const str = String(val).trim();
+        if (!isValidTime24(str)) throw new Error(`Invalid ${label} time format: ${str}`);
+        return str;
+      };
+      try {
+        const f = clean(fajr, 'Fajr');
+        const a = clean(asr, 'Asr');
+        const i = clean(isha, 'Isha');
+        if (!f && !a && !i) {
+          res.status(400).json({ error: 'Provide at least one prayer time (Fajr, Asr, or Isha).' });
+          return;
+        }
+        const db = await getDb();
+        if (!ensurePersistentWrite(db, res)) return;
+        const existing = await db.get<{ id: number }>(
+          `SELECT id FROM prayer_schedule WHERE month = ? AND day = ?`,
+          m,
+          d,
+        );
+        if (existing) {
+          res.status(409).json({
+            error: `${formatMonthDay(m, d)} already exists in the schedule. Edit the existing row instead.`,
+          });
+          return;
+        }
+        const result = await db.run(
+          `INSERT INTO prayer_schedule (month, day, fajr, asr, isha, is_default_pdf, updated_at)
+           VALUES (?, ?, ?, ?, ?, 0, CURRENT_TIMESTAMP)`,
+          m,
+          d,
+          f,
+          a,
+          i,
+        );
+        await touchScheduleUpdatedAt(db);
+
+        const dateLabel = formatMonthDay(m, d);
+        const entries: Array<[string, string | null]> = [
+          ['fajr', f],
+          ['asr', a],
+          ['isha', i],
+        ];
+        for (const [prayer, val] of entries) {
+          if (val) {
+            await logScheduleHistory(db, {
+              adminUsername: admin.username,
+              action: 'create',
+              effectiveDate: dateLabel,
+              month: m,
+              day: d,
+              prayer,
+              oldValue: null,
+              newValue: formatTime24To12(val),
+            });
+          }
+        }
+        await logAdminActivity(
+          db,
+          admin.username,
+          'create',
+          'annual_schedule',
+          `${dateLabel}: Fajr ${f ? formatTime24To12(f) : '—'}, Asr ${a ? formatTime24To12(a) : '—'}, Isha ${i ? formatTime24To12(i) : '—'}`,
+        );
+        res.json({ ok: true, id: Number(result.lastInsertRowid) });
+      } catch (err) {
+        res.status(400).json({ error: (err as Error).message });
+      }
+    }),
+  );
+
+  app.put(
+    '/api/admin/schedule/:id',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const admin = (req as express.Request & { admin: { username: string } }).admin;
+      const id = Number(req.params.id);
+      const { month, day, fajr, asr, isha } = req.body || {};
+      const m = Number(month);
+      const d = Number(day);
+      if (!Number.isInteger(id) || !isValidMonthDay(m, d)) {
+        res.status(400).json({ error: 'Invalid schedule entry date or ID.' });
         return;
       }
-      const collision = db
-        .prepare(`SELECT id FROM prayer_schedule WHERE month = ? AND day = ? AND id != ?`)
-        .get(m, d, id) as { id: number } | undefined;
-      if (collision) {
-        res.status(409).json({
-          error: `${formatMonthDay(m, d)} already exists in another row. Choose a different date.`,
-        });
-        return;
-      }
+      const clean = (val: unknown, label: string): string | null => {
+        if (val === null || val === undefined || val === '') return null;
+        const str = String(val).trim();
+        if (!isValidTime24(str)) throw new Error(`Invalid ${label} time format: ${str}`);
+        return str;
+      };
+      try {
+        const f = clean(fajr, 'Fajr');
+        const a = clean(asr, 'Asr');
+        const i = clean(isha, 'Isha');
+        if (!f && !a && !i) {
+          res
+            .status(400)
+            .json({ error: 'Keep at least one prayer time or delete the row instead.' });
+          return;
+        }
+        const db = await getDb();
+        if (!ensurePersistentWrite(db, res)) return;
+        const current = await db.get<ScheduleRow>(
+          `SELECT id, month, day, fajr, asr, isha FROM prayer_schedule WHERE id = ?`,
+          id,
+        );
+        if (!current) {
+          res.status(404).json({ error: 'Schedule entry not found.' });
+          return;
+        }
+        const collision = await db.get<{ id: number }>(
+          `SELECT id FROM prayer_schedule WHERE month = ? AND day = ? AND id != ?`,
+          m,
+          d,
+          id,
+        );
+        if (collision) {
+          res.status(409).json({
+            error: `${formatMonthDay(m, d)} already exists in another row. Choose a different date.`,
+          });
+          return;
+        }
 
-      db.prepare(
-        `UPDATE prayer_schedule SET month = ?, day = ?, fajr = ?, asr = ?, isha = ?, is_default_pdf = 0, updated_at = datetime('now') WHERE id = ?`,
-      ).run(m, d, f, a, i, id);
-      touchScheduleUpdatedAt(db);
+        await db.run(
+          `UPDATE prayer_schedule SET month = ?, day = ?, fajr = ?, asr = ?, isha = ?, is_default_pdf = 0, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+          m,
+          d,
+          f,
+          a,
+          i,
+          id,
+        );
+        await touchScheduleUpdatedAt(db);
 
-      const oldDateLabel = formatMonthDay(current.month, current.day);
-      const newDateLabel = formatMonthDay(m, d);
-      if (current.month !== m || current.day !== d) {
-        logScheduleHistory(db, {
-          adminUsername: admin.username,
-          action: 'update',
-          effectiveDate: newDateLabel,
-          month: m,
-          day: d,
-          prayer: 'date',
-          oldValue: oldDateLabel,
-          newValue: newDateLabel,
-        });
-      }
-      const diffs: Array<[string, string | null, string | null]> = [
-        ['fajr', current.fajr, f],
-        ['asr', current.asr, a],
-        ['isha', current.isha, i],
-      ];
-      for (const [prayer, oldVal, newVal] of diffs) {
-        if ((oldVal || null) !== (newVal || null)) {
-          logScheduleHistory(db, {
+        const oldDateLabel = formatMonthDay(current.month, current.day);
+        const newDateLabel = formatMonthDay(m, d);
+        if (current.month !== m || current.day !== d) {
+          await logScheduleHistory(db, {
             adminUsername: admin.username,
             action: 'update',
             effectiveDate: newDateLabel,
             month: m,
             day: d,
-            prayer,
-            oldValue: oldVal ? formatTime24To12(oldVal) : '—',
-            newValue: newVal ? formatTime24To12(newVal) : '—',
+            prayer: 'date',
+            oldValue: oldDateLabel,
+            newValue: newDateLabel,
           });
         }
+        const diffs: Array<[string, string | null, string | null]> = [
+          ['fajr', current.fajr, f],
+          ['asr', current.asr, a],
+          ['isha', current.isha, i],
+        ];
+        for (const [prayer, oldVal, newVal] of diffs) {
+          if ((oldVal || null) !== (newVal || null)) {
+            await logScheduleHistory(db, {
+              adminUsername: admin.username,
+              action: 'update',
+              effectiveDate: newDateLabel,
+              month: m,
+              day: d,
+              prayer,
+              oldValue: oldVal ? formatTime24To12(oldVal) : '—',
+              newValue: newVal ? formatTime24To12(newVal) : '—',
+            });
+          }
+        }
+        await logAdminActivity(
+          db,
+          admin.username,
+          'update',
+          'annual_schedule',
+          `${newDateLabel}: Fajr ${f ? formatTime24To12(f) : '—'}, Asr ${a ? formatTime24To12(a) : '—'}, Isha ${i ? formatTime24To12(i) : '—'}`,
+        );
+        res.json({ ok: true });
+      } catch (err) {
+        res.status(400).json({ error: (err as Error).message });
       }
-      logAdminActivity(
+    }),
+  );
+
+  app.delete(
+    '/api/admin/schedule/:id',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const admin = (req as express.Request & { admin: { username: string } }).admin;
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id)) {
+        res.status(400).json({ error: 'Invalid schedule ID' });
+        return;
+      }
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
+      const current = await db.get<ScheduleRow>(
+        `SELECT id, month, day, fajr, asr, isha FROM prayer_schedule WHERE id = ?`,
+        id,
+      );
+      if (!current) {
+        res.status(404).json({ error: 'Schedule entry not found.' });
+        return;
+      }
+      const dateLabel = formatMonthDay(current.month, current.day);
+      await db.run(`DELETE FROM prayer_schedule WHERE id = ?`, id);
+      await touchScheduleUpdatedAt(db);
+      await logScheduleHistory(db, {
+        adminUsername: admin.username,
+        action: 'delete',
+        effectiveDate: dateLabel,
+        month: current.month,
+        day: current.day,
+        prayer: 'schedule',
+        oldValue: `Fajr ${current.fajr ? formatTime24To12(current.fajr) : '—'}, Asr ${current.asr ? formatTime24To12(current.asr) : '—'}, Isha ${current.isha ? formatTime24To12(current.isha) : '—'}`,
+        newValue: 'Deleted',
+      });
+      await logAdminActivity(db, admin.username, 'delete', 'annual_schedule', dateLabel);
+      res.json({ ok: true });
+    }),
+  );
+
+  app.post(
+    '/api/admin/schedule/restore-pdf',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const admin = (req as express.Request & { admin: { username: string } }).admin;
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
+      const backupId = await restorePdfSchedule(db, admin.username);
+      await logAdminActivity(
         db,
         admin.username,
-        'update',
+        'restore_pdf',
         'annual_schedule',
-        `${newDateLabel}: Fajr ${f ? formatTime24To12(f) : '—'}, Asr ${a ? formatTime24To12(a) : '—'}, Isha ${i ? formatTime24To12(i) : '—'}`,
+        `Restored ${PDF_ANNUAL_SCHEDULE.length} official PDF rows${backupId ? ` (backup #${backupId})` : ''}`,
       );
-      res.json({ ok: true });
-    } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
-    }
-  });
+      res.json({ ok: true, backupId, rowCount: PDF_ANNUAL_SCHEDULE.length });
+    }),
+  );
 
-  app.delete('/api/admin/schedule/:id', requireAdmin, (req, res) => {
-    const admin = (req as express.Request & { admin: { username: string } }).admin;
-    const id = Number(req.params.id);
-    if (!Number.isInteger(id)) {
-      res.status(400).json({ error: 'Invalid schedule ID' });
-      return;
-    }
-    const db = getDb();
-    const current = db
-      .prepare(`SELECT id, month, day, fajr, asr, isha FROM prayer_schedule WHERE id = ?`)
-      .get(id) as ScheduleRow | undefined;
-    if (!current) {
-      res.status(404).json({ error: 'Schedule entry not found.' });
-      return;
-    }
-    const dateLabel = formatMonthDay(current.month, current.day);
-    db.prepare(`DELETE FROM prayer_schedule WHERE id = ?`).run(id);
-    touchScheduleUpdatedAt(db);
-    logScheduleHistory(db, {
-      adminUsername: admin.username,
-      action: 'delete',
-      effectiveDate: dateLabel,
-      month: current.month,
-      day: current.day,
-      prayer: 'schedule',
-      oldValue: `Fajr ${current.fajr ? formatTime24To12(current.fajr) : '—'}, Asr ${current.asr ? formatTime24To12(current.asr) : '—'}, Isha ${current.isha ? formatTime24To12(current.isha) : '—'}`,
-      newValue: 'Deleted',
-    });
-    logAdminActivity(db, admin.username, 'delete', 'annual_schedule', dateLabel);
-    res.json({ ok: true });
-  });
-
-  app.post('/api/admin/schedule/restore-pdf', requireAdmin, (req, res) => {
-    const admin = (req as express.Request & { admin: { username: string } }).admin;
-    const db = getDb();
-    const backupId = restorePdfSchedule(db, admin.username);
-    logAdminActivity(
-      db,
-      admin.username,
-      'restore_pdf',
-      'annual_schedule',
-      `Restored ${PDF_ANNUAL_SCHEDULE.length} official PDF rows${backupId ? ` (backup #${backupId})` : ''}`,
-    );
-    res.json({ ok: true, backupId, rowCount: PDF_ANNUAL_SCHEDULE.length });
-  });
-
-  app.get('/api/admin/schedule/backups', requireAdmin, (_req, res) => {
-    const db = getDb();
-    const backups = db
-      .prepare(
+  app.get(
+    '/api/admin/schedule/backups',
+    requireAdmin,
+    asyncHandler(async (_req, res) => {
+      const db = await getDb();
+      const backups = await db.all(
         `SELECT id, label, reason, created_by, row_count, created_at
          FROM prayer_schedule_backups
          ORDER BY id DESC
          LIMIT 30`,
-      )
-      .all();
-    res.json({ backups });
-  });
+      );
+      res.json({ backups });
+    }),
+  );
 
-  app.post('/api/admin/schedule/backups', requireAdmin, (req, res) => {
-    const admin = (req as express.Request & { admin: { username: string } }).admin;
-    const db = getDb();
-    const label = String(req.body?.label || '').trim() || `Manual backup (${new Date().toISOString().slice(0, 10)})`;
-    const backupId = createScheduleBackup(db, label, 'manual', admin.username);
-    logAdminActivity(db, admin.username, 'backup', 'annual_schedule', `${label} (#${backupId})`);
-    res.json({ ok: true, id: backupId });
-  });
+  app.post(
+    '/api/admin/schedule/backups',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const admin = (req as express.Request & { admin: { username: string } }).admin;
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
+      const label =
+        String(req.body?.label || '').trim() ||
+        `Manual backup (${new Date().toISOString().slice(0, 10)})`;
+      const backupId = await createScheduleBackup(db, label, 'manual', admin.username);
+      await logAdminActivity(db, admin.username, 'backup', 'annual_schedule', `${label} (#${backupId})`);
+      res.json({ ok: true, id: backupId });
+    }),
+  );
 
-  app.post('/api/admin/schedule/backups/:id/rollback', requireAdmin, (req, res) => {
-    const admin = (req as express.Request & { admin: { username: string } }).admin;
-    const backupId = Number(req.params.id);
-    if (!Number.isInteger(backupId)) {
-      res.status(400).json({ error: 'Invalid backup ID.' });
-      return;
-    }
-    const db = getDb();
-    const backup = db
-      .prepare(`SELECT id, label, snapshot_json FROM prayer_schedule_backups WHERE id = ?`)
-      .get(backupId) as { id: number; label: string; snapshot_json: string } | undefined;
-    if (!backup) {
-      res.status(404).json({ error: 'Backup snapshot not found.' });
-      return;
-    }
-    let rows: ScheduleRow[];
-    try {
-      const parsed = JSON.parse(backup.snapshot_json);
-      if (!Array.isArray(parsed) || parsed.length === 0) {
-        throw new Error('Backup snapshot is empty.');
+  app.post(
+    '/api/admin/schedule/backups/:id/rollback',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const admin = (req as express.Request & { admin: { username: string } }).admin;
+      const backupId = Number(req.params.id);
+      if (!Number.isInteger(backupId)) {
+        res.status(400).json({ error: 'Invalid backup ID.' });
+        return;
       }
-      rows = parsed;
-    } catch {
-      res.status(400).json({ error: 'Backup snapshot data is invalid or corrupted.' });
-      return;
-    }
-
-    db.exec('BEGIN');
-    try {
-      const preRollbackBackupId = createScheduleBackup(
-        db,
-        `Auto-backup before rollback to #${backup.id}`,
-        'before_rollback',
-        admin.username,
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
+      const backup = await db.get<{ id: number; label: string; snapshot_json: string }>(
+        `SELECT id, label, snapshot_json FROM prayer_schedule_backups WHERE id = ?`,
+        backupId,
       );
-      db.prepare(`DELETE FROM prayer_schedule`).run();
-      const insert = db.prepare(
-        `INSERT INTO prayer_schedule (month, day, fajr, asr, isha, is_default_pdf, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, datetime('now'))`,
-      );
-      for (const row of rows) {
-        if (!isValidMonthDay(Number(row.month), Number(row.day))) {
-          throw new Error(`Invalid date inside backup: ${row.month}/${row.day}`);
+      if (!backup) {
+        res.status(404).json({ error: 'Backup snapshot not found.' });
+        return;
+      }
+      let rows: ScheduleRow[];
+      try {
+        const parsed = JSON.parse(backup.snapshot_json);
+        if (!Array.isArray(parsed) || parsed.length === 0) {
+          throw new Error('Backup snapshot is empty.');
         }
-        insert.run(
-          Number(row.month),
-          Number(row.day),
-          row.fajr || null,
-          row.asr || null,
-          row.isha || null,
-          row.is_default_pdf ? 1 : 0,
-        );
+        rows = parsed;
+      } catch {
+        res.status(400).json({ error: 'Backup snapshot data is invalid or corrupted.' });
+        return;
       }
-      touchScheduleUpdatedAt(db);
-      logScheduleHistory(db, {
-        adminUsername: admin.username,
-        action: 'rollback',
-        effectiveDate: `Backup #${backup.id}`,
-        prayer: 'schedule',
-        oldValue: `Saved pre-rollback backup #${preRollbackBackupId}`,
-        newValue: `Restored ${rows.length} rows (${backup.label})`,
-      });
-      db.exec('COMMIT');
-      logAdminActivity(db, admin.username, 'rollback', 'annual_schedule', `Rolled back to backup #${backup.id} (${rows.length} rows)`);
-      res.json({ ok: true, rowCount: rows.length, preRollbackBackupId });
-    } catch (err) {
-      db.exec('ROLLBACK');
-      res.status(400).json({ error: (err as Error).message });
-    }
-  });
 
-  app.get('/api/admin/schedule/history', requireAdmin, (_req, res) => {
-    const db = getDb();
-    const history = db
-      .prepare(`SELECT * FROM prayer_schedule_history ORDER BY id DESC LIMIT 100`)
-      .all();
-    res.json({ history });
-  });
+      try {
+        const preRollbackBackupId = await db.transaction(async (tx) => {
+          const preId = await createScheduleBackup(
+            tx,
+            `Auto-backup before rollback to #${backup.id}`,
+            'before_rollback',
+            admin.username,
+          );
+          await tx.run(`DELETE FROM prayer_schedule`);
+          for (const row of rows) {
+            if (!isValidMonthDay(Number(row.month), Number(row.day))) {
+              throw new Error(`Invalid date inside backup: ${row.month}/${row.day}`);
+            }
+            await tx.run(
+              `INSERT INTO prayer_schedule (month, day, fajr, asr, isha, is_default_pdf, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+              Number(row.month),
+              Number(row.day),
+              row.fajr || null,
+              row.asr || null,
+              row.isha || null,
+              row.is_default_pdf ? 1 : 0,
+            );
+          }
+          await touchScheduleUpdatedAt(tx);
+          await logScheduleHistory(tx, {
+            adminUsername: admin.username,
+            action: 'rollback',
+            effectiveDate: `Backup #${backup.id}`,
+            prayer: 'schedule',
+            oldValue: `Saved pre-rollback backup #${preId}`,
+            newValue: `Restored ${rows.length} rows (${backup.label})`,
+          });
+          return preId;
+        });
 
-  app.get('/api/admin/schedule/export', requireAdmin, (req, res) => {
-    const format = String(req.query.format || 'csv').toLowerCase();
-    const db = getDb();
-    const rows = db
-      .prepare(`SELECT id, month, day, fajr, asr, isha, is_default_pdf FROM prayer_schedule ORDER BY month ASC, day ASC`)
-      .all() as unknown as ScheduleRow[];
-    const dateStamp = getKarachiDateInfo().isoDate;
+        await logAdminActivity(
+          db,
+          admin.username,
+          'rollback',
+          'annual_schedule',
+          `Rolled back to backup #${backup.id} (${rows.length} rows)`,
+        );
+        res.json({ ok: true, rowCount: rows.length, preRollbackBackupId });
+      } catch (err) {
+        res.status(400).json({ error: (err as Error).message });
+      }
+    }),
+  );
 
-    if (format === 'xlsx') {
-      const buffer = buildScheduleXlsxBuffer(rows);
-      res.setHeader(
-        'Content-Type',
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  app.get(
+    '/api/admin/schedule/history',
+    requireAdmin,
+    asyncHandler(async (_req, res) => {
+      const db = await getDb();
+      const history = await db.all(
+        `SELECT * FROM prayer_schedule_history ORDER BY id DESC LIMIT 100`,
       );
+      res.json({ history });
+    }),
+  );
+
+  app.get(
+    '/api/admin/schedule/export',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const format = String(req.query.format || 'csv').toLowerCase();
+      const db = await getDb();
+      const rows = await db.all<ScheduleRow>(
+        `SELECT id, month, day, fajr, asr, isha, is_default_pdf FROM prayer_schedule ORDER BY month ASC, day ASC`,
+      );
+      const dateStamp = getKarachiDateInfo().isoDate;
+
+      if (format === 'xlsx') {
+        const buffer = buildScheduleXlsxBuffer(rows);
+        res.setHeader(
+          'Content-Type',
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        );
+        res.setHeader(
+          'Content-Disposition',
+          `attachment; filename="masjid-e-bilal-schedule-${dateStamp}.xlsx"`,
+        );
+        res.send(buffer);
+        return;
+      }
+
+      const csv = serializeScheduleCsv(rows);
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader(
         'Content-Disposition',
-        `attachment; filename="masjid-e-bilal-schedule-${dateStamp}.xlsx"`,
+        `attachment; filename="masjid-e-bilal-schedule-${dateStamp}.csv"`,
       );
-      res.send(buffer);
-      return;
-    }
+      res.send(`\uFEFF${csv}`);
+    }),
+  );
 
-    const csv = serializeScheduleCsv(rows);
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader(
-      'Content-Disposition',
-      `attachment; filename="masjid-e-bilal-schedule-${dateStamp}.csv"`,
-    );
-    res.send(`\uFEFF${csv}`);
-  });
+  app.post(
+    '/api/admin/schedule/import',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const admin = (req as express.Request & { admin: { username: string } }).admin;
+      const { format, content, mode } = req.body || {};
+      const fmt = String(format || 'csv').toLowerCase();
+      const importMode = mode === 'replace' ? 'replace' : 'merge';
 
-  app.post('/api/admin/schedule/import', requireAdmin, (req, res) => {
-    const admin = (req as express.Request & { admin: { username: string } }).admin;
-    const { format, content, mode } = req.body || {};
-    const fmt = String(format || 'csv').toLowerCase();
-    const importMode = mode === 'replace' ? 'replace' : 'merge';
-
-    if (typeof content !== 'string' || !content.trim()) {
-      res.status(400).json({ error: 'Upload file content is required.' });
-      return;
-    }
-    if (content.length > 900_000) {
-      res.status(400).json({ error: 'Uploaded file is too large (max ~650 KB).' });
-      return;
-    }
-
-    const parsed =
-      fmt === 'xlsx'
-        ? parseScheduleXlsxBuffer(Buffer.from(content, 'base64'))
-        : parseScheduleCsv(content);
-
-    if (parsed.errors.length > 0) {
-      res.status(400).json({
-        error: `Validation failed (${parsed.errors.length} issue${parsed.errors.length > 1 ? 's' : ''}). No database changes were made.`,
-        details: parsed.errors.slice(0, 20),
-      });
-      return;
-    }
-
-    const db = getDb();
-    db.exec('BEGIN');
-    try {
-      const backupId = createScheduleBackup(
-        db,
-        `Auto-backup before ${fmt.toUpperCase()} import (${importMode})`,
-        `before_import_${fmt}`,
-        admin.username,
-      );
-
-      if (importMode === 'replace') {
-        db.prepare(`DELETE FROM prayer_schedule`).run();
+      if (typeof content !== 'string' || !content.trim()) {
+        res.status(400).json({ error: 'Upload file content is required.' });
+        return;
+      }
+      if (content.length > 900_000) {
+        res.status(400).json({ error: 'Uploaded file is too large (max ~650 KB).' });
+        return;
       }
 
-      const upsert = db.prepare(
-        `INSERT INTO prayer_schedule (month, day, fajr, asr, isha, is_default_pdf, updated_at)
-         VALUES (?, ?, ?, ?, ?, 0, datetime('now'))
-         ON CONFLICT(month, day) DO UPDATE SET
-           fajr = excluded.fajr,
-           asr = excluded.asr,
-           isha = excluded.isha,
-           is_default_pdf = 0,
-           updated_at = datetime('now')`,
-      );
-      for (const row of parsed.rows) {
-        upsert.run(row.month, row.day, row.fajr, row.asr, row.isha);
+      const parsed =
+        fmt === 'xlsx'
+          ? parseScheduleXlsxBuffer(Buffer.from(content, 'base64'))
+          : parseScheduleCsv(content);
+
+      if (parsed.errors.length > 0) {
+        res.status(400).json({
+          error: `Validation failed (${parsed.errors.length} issue${parsed.errors.length > 1 ? 's' : ''}). No database changes were made.`,
+          details: parsed.errors.slice(0, 20),
+        });
+        return;
       }
 
-      touchScheduleUpdatedAt(db);
-      logScheduleHistory(db, {
-        adminUsername: admin.username,
-        action: `import_${fmt}`,
-        effectiveDate: `${parsed.rows.length} dates (${importMode})`,
-        prayer: 'schedule',
-        oldValue: `Backup #${backupId}`,
-        newValue: `Imported ${parsed.rows.length} rows via ${fmt.toUpperCase()}`,
-      });
-      db.exec('COMMIT');
-      logAdminActivity(
-        db,
-        admin.username,
-        `import_${fmt}`,
-        'annual_schedule',
-        `${importMode}: ${parsed.rows.length} rows (backup #${backupId})`,
-      );
-      res.json({ ok: true, importedCount: parsed.rows.length, backupId, mode: importMode });
-    } catch (err) {
-      db.exec('ROLLBACK');
-      res.status(400).json({ error: (err as Error).message });
-    }
-  });
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
+      try {
+        const backupId = await db.transaction(async (tx) => {
+          const bId = await createScheduleBackup(
+            tx,
+            `Auto-backup before ${fmt.toUpperCase()} import (${importMode})`,
+            `before_import_${fmt}`,
+            admin.username,
+          );
+
+          if (importMode === 'replace') {
+            await tx.run(`DELETE FROM prayer_schedule`);
+          }
+
+          for (const row of parsed.rows) {
+            await tx.run(
+              `INSERT INTO prayer_schedule (month, day, fajr, asr, isha, is_default_pdf, updated_at)
+               VALUES (?, ?, ?, ?, ?, 0, CURRENT_TIMESTAMP)
+               ON CONFLICT(month, day) DO UPDATE SET
+                 fajr = excluded.fajr,
+                 asr = excluded.asr,
+                 isha = excluded.isha,
+                 is_default_pdf = 0,
+                 updated_at = CURRENT_TIMESTAMP`,
+              row.month,
+              row.day,
+              row.fajr,
+              row.asr,
+              row.isha,
+            );
+          }
+
+          await touchScheduleUpdatedAt(tx);
+          await logScheduleHistory(tx, {
+            adminUsername: admin.username,
+            action: `import_${fmt}`,
+            effectiveDate: `${parsed.rows.length} dates (${importMode})`,
+            prayer: 'schedule',
+            oldValue: `Backup #${bId}`,
+            newValue: `Imported ${parsed.rows.length} rows via ${fmt.toUpperCase()}`,
+          });
+          return bId;
+        });
+
+        await logAdminActivity(
+          db,
+          admin.username,
+          `import_${fmt}`,
+          'annual_schedule',
+          `${importMode}: ${parsed.rows.length} rows (backup #${backupId})`,
+        );
+        res.json({ ok: true, importedCount: parsed.rows.length, backupId, mode: importMode });
+      } catch (err) {
+        res.status(400).json({ error: (err as Error).message });
+      }
+    }),
+  );
 
   // Maghrib & Karachi Location Settings
-  app.put('/api/admin/maghrib', requireAdmin, async (req, res) => {
-    const { autoEnabled, offsetMinutes, manualOverride, karachiCity, karachiCountry, resetToAuto } =
-      req.body || {};
-    const db = getDb();
+  app.put(
+    '/api/admin/maghrib',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const admin = (req as express.Request & { admin: { username: string } }).admin;
+      const { autoEnabled, offsetMinutes, manualOverride, karachiCity, karachiCountry, resetToAuto } =
+        req.body || {};
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
 
-    if (resetToAuto) {
-      db.prepare(
-        `UPDATE mosque_settings SET maghrib_auto_enabled = 1, maghrib_manual_override = NULL, updated_at = datetime('now') WHERE id = 1`,
-      ).run();
-      db.prepare(
-        `UPDATE prayer_overrides SET override_time = NULL, is_active = 0, updated_at = datetime('now') WHERE prayer_name = 'maghrib'`,
-      ).run();
-      await fetchAndCacheKarachiDailyData(db, true);
-      res.json({ ok: true });
-      return;
-    }
+      if (resetToAuto) {
+        await db.run(
+          `UPDATE mosque_settings SET maghrib_auto_enabled = 1, maghrib_manual_override = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = 1`,
+        );
+        await db.run(
+          `UPDATE prayer_overrides SET override_time = NULL, is_active = 0, updated_at = CURRENT_TIMESTAMP WHERE prayer_name = 'maghrib'`,
+        );
+        await fetchAndCacheKarachiDailyData(db, true);
+        await logAdminActivity(db, admin.username, 'reset_auto', 'maghrib', 'Reset to auto sunset');
+        res.json({ ok: true });
+        return;
+      }
 
-    const offset = Number(offsetMinutes ?? 0);
-    if (!Number.isInteger(offset) || offset < -30 || offset > 60) {
-      res.status(400).json({ error: 'Offset must be an integer between -30 and 60 minutes' });
-      return;
-    }
-    if (manualOverride && !isValidTime24(String(manualOverride))) {
-      res.status(400).json({ error: 'Manual Maghrib time must be HH:MM (24h)' });
-      return;
-    }
+      const offset = Number(offsetMinutes ?? 0);
+      if (!Number.isInteger(offset) || offset < -30 || offset > 60) {
+        res.status(400).json({ error: 'Offset must be an integer between -30 and 60 minutes' });
+        return;
+      }
+      if (manualOverride && !isValidTime24(String(manualOverride))) {
+        res.status(400).json({ error: 'Manual Maghrib time must be HH:MM (24h)' });
+        return;
+      }
 
-    db.prepare(
-      `UPDATE mosque_settings SET
-         maghrib_auto_enabled = ?,
-         maghrib_offset_minutes = ?,
-         maghrib_manual_override = ?,
-         karachi_city = ?,
-         karachi_country = ?,
-         updated_at = datetime('now')
-       WHERE id = 1`,
-    ).run(
-      autoEnabled ? 1 : 0,
-      offset,
-      manualOverride ? String(manualOverride) : null,
-      String(karachiCity || 'Karachi').trim(),
-      String(karachiCountry || 'Pakistan').trim(),
-    );
-
-    if (autoEnabled) {
-      db.prepare(
-        `UPDATE prayer_overrides SET override_time = NULL, is_active = 0, updated_at = datetime('now') WHERE prayer_name = 'maghrib'`,
-      ).run();
-    }
-
-    invalidateDailyCache();
-    res.json({ ok: true });
-  });
-
-  app.post('/api/admin/maghrib/refresh', requireAdmin, async (_req, res) => {
-    const db = getDb();
-    invalidateDailyCache();
-    const result = await fetchAndCacheKarachiDailyData(db, true);
-    res.json({ ok: true, result });
-  });
-
-  // Jumu'ah Prayer Settings
-  app.put('/api/admin/jumuah', requireAdmin, (req, res) => {
-    const { bayanTime, khutbahTime, jumuahTime, showAllWeek, noteEn, noteUr } = req.body || {};
-    const cleanBayan = bayanTime ? String(bayanTime).trim() : '';
-    const cleanKhutbah = khutbahTime ? String(khutbahTime).trim() : '';
-    const cleanTime = jumuahTime ? String(jumuahTime).trim() : '';
-    if (cleanBayan && !isValidTime24(cleanBayan)) {
-      res.status(400).json({ error: 'Bayan time must be HH:MM (24h)' });
-      return;
-    }
-    if (cleanKhutbah && !isValidTime24(cleanKhutbah)) {
-      res.status(400).json({ error: 'Khutbah time must be HH:MM (24h)' });
-      return;
-    }
-    if (cleanTime && !isValidTime24(cleanTime)) {
-      res.status(400).json({ error: 'Jumuah time must be HH:MM (24h)' });
-      return;
-    }
-    const db = getDb();
-    db.prepare(
-      `UPDATE mosque_settings SET
-         jumuah_bayan_time = ?,
-         jumuah_khutbah_time = ?,
-         jumuah_time = ?,
-         jumuah_show_all_week = ?,
-         jumuah_note_en = ?,
-         jumuah_note_ur = ?,
-         updated_at = datetime('now')
-       WHERE id = 1`,
-    ).run(
-      cleanBayan || '12:30',
-      cleanKhutbah || '13:15',
-      cleanTime || '13:30',
-      showAllWeek ? 1 : 0,
-      String(noteEn || ''),
-      String(noteUr || ''),
-    );
-    res.json({ ok: true });
-  });
-
-  // Hijri Date Settings
-  app.put('/api/admin/hijri', requireAdmin, async (req, res) => {
-    const {
-      adjustmentDays,
-      manualOverrideEnabled,
-      manualHijriDay,
-      manualHijriMonthEn,
-      manualHijriMonthAr,
-      manualHijriYear,
-      resetToApi,
-    } = req.body || {};
-    const db = getDb();
-
-    if (resetToApi) {
-      db.prepare(
-        `UPDATE hijri_date_settings SET
-           adjustment_days = 0,
-           manual_override_enabled = 0,
-           manual_hijri_day = NULL,
-           manual_hijri_month_en = NULL,
-           manual_hijri_month_ar = NULL,
-           manual_hijri_year = NULL,
-           updated_at = datetime('now')
+      await db.run(
+        `UPDATE mosque_settings SET
+           maghrib_auto_enabled = ?,
+           maghrib_offset_minutes = ?,
+           maghrib_manual_override = ?,
+           karachi_city = ?,
+           karachi_country = ?,
+           updated_at = CURRENT_TIMESTAMP
          WHERE id = 1`,
-      ).run();
-      await fetchAndCacheKarachiDailyData(db, true);
-      res.json({ ok: true });
-      return;
-    }
+        autoEnabled ? 1 : 0,
+        offset,
+        manualOverride ? String(manualOverride) : null,
+        String(karachiCity || 'Karachi').trim(),
+        String(karachiCountry || 'Pakistan').trim(),
+      );
 
-    const adj = Number(adjustmentDays ?? 0);
-    if (![-1, 0, 1].includes(adj)) {
-      res.status(400).json({ error: 'Hijri adjustment must be -1, 0, or 1' });
-      return;
-    }
+      if (autoEnabled) {
+        await db.run(
+          `UPDATE prayer_overrides SET override_time = NULL, is_active = 0, updated_at = CURRENT_TIMESTAMP WHERE prayer_name = 'maghrib'`,
+        );
+      }
 
-    db.prepare(
-      `UPDATE hijri_date_settings SET
-         adjustment_days = ?,
-         manual_override_enabled = ?,
-         manual_hijri_day = ?,
-         manual_hijri_month_en = ?,
-         manual_hijri_month_ar = ?,
-         manual_hijri_year = ?,
-         updated_at = datetime('now')
-       WHERE id = 1`,
-    ).run(
-      adj,
-      manualOverrideEnabled ? 1 : 0,
-      manualHijriDay ? Number(manualHijriDay) : null,
-      manualHijriMonthEn ? String(manualHijriMonthEn).trim() : null,
-      manualHijriMonthAr ? String(manualHijriMonthAr).trim() : null,
-      manualHijriYear ? Number(manualHijriYear) : null,
-    );
-
-    await fetchAndCacheKarachiDailyData(db, true);
-    res.json({ ok: true });
-  });
-
-  // Prayer Ending & Qaza Settings
-  app.put('/api/admin/qaza', requireAdmin, (req, res) => {
-    const {
-      enabledOnPublic,
-      jurisprudencePolicy,
-      zuhrEndRule,
-      ishaEndRule,
-      warningThresholdMinutes,
-      manualFajrEnd,
-      manualZuhrEnd,
-      manualAsrEnd,
-      manualMaghribEnd,
-      manualIshaEnd,
-      authorityVerifiedNote,
-    } = req.body || {};
-
-    const policy = jurisprudencePolicy === 'standard' ? 'standard' : 'hanafi';
-    const zuhrRule = zuhrEndRule === 'asr_standard' ? 'asr_standard' : 'asr_hanafi';
-    const ishaRule = ['subh_sadiq', 'islamic_midnight', 'first_third'].includes(ishaEndRule)
-      ? ishaEndRule
-      : 'subh_sadiq';
-    const warnMin = Number(warningThresholdMinutes ?? 20);
-    if (!Number.isInteger(warnMin) || warnMin < 0 || warnMin > 90) {
-      res.status(400).json({ error: 'Warning threshold must be between 0 and 90 minutes' });
-      return;
-    }
-
-    const cleanOverride = (v: unknown, label: string): string | null => {
-      if (v === null || v === undefined || String(v).trim() === '') return null;
-      const str = String(v).trim();
-      if (!isValidTime24(str)) throw new Error(`Invalid ${label} ending time format (HH:MM)`);
-      return str;
-    };
-
-    try {
-      const f = cleanOverride(manualFajrEnd, 'Fajr');
-      const z = cleanOverride(manualZuhrEnd, 'Zuhr');
-      const a = cleanOverride(manualAsrEnd, 'Asr');
-      const m = cleanOverride(manualMaghribEnd, 'Maghrib');
-      const i = cleanOverride(manualIshaEnd, 'Isha');
-
-      const db = getDb();
-      db.prepare(
-        `UPDATE qaza_settings SET
-           enabled_on_public = ?,
-           jurisprudence_policy = ?,
-           zuhr_end_rule = ?,
-           isha_end_rule = ?,
-           warning_threshold_minutes = ?,
-           manual_override_fajr_end = ?,
-           manual_override_zuhr_end = ?,
-           manual_override_asr_end = ?,
-           manual_override_maghrib_end = ?,
-           manual_override_isha_end = ?,
-           authority_verified_note = ?,
-           updated_at = datetime('now')
-         WHERE id = 1`,
-      ).run(
-        enabledOnPublic ? 1 : 0,
-        policy,
-        zuhrRule,
-        ishaRule,
-        warnMin,
-        f,
-        z,
-        a,
-        m,
-        i,
-        String(authorityVerifiedNote || '').trim(),
+      invalidateDailyCache();
+      await logAdminActivity(
+        db,
+        admin.username,
+        'update',
+        'maghrib',
+        `auto=${Boolean(autoEnabled)}, offset=${offset}`,
       );
       res.json({ ok: true });
-    } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
-    }
-  });
+    }),
+  );
 
-  app.post('/api/admin/qaza/reset', requireAdmin, async (req, res) => {
-    const { prayerName } = req.body || {};
-    const colMap: Record<string, string> = {
-      fajr: 'manual_override_fajr_end',
-      zuhr: 'manual_override_zuhr_end',
-      asr: 'manual_override_asr_end',
-      maghrib: 'manual_override_maghrib_end',
-      isha: 'manual_override_isha_end',
-    };
-    const db = getDb();
+  app.post(
+    '/api/admin/maghrib/refresh',
+    requireAdmin,
+    asyncHandler(async (_req, res) => {
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
+      invalidateDailyCache();
+      const result = await fetchAndCacheKarachiDailyData(db, true);
+      res.json({ ok: true, result });
+    }),
+  );
 
-    if (prayerName && colMap[prayerName]) {
-      db.prepare(
-        `UPDATE qaza_settings SET ${colMap[prayerName]} = NULL, updated_at = datetime('now') WHERE id = 1`,
-      ).run();
-    } else {
-      db.prepare(
-        `UPDATE qaza_settings SET
-           manual_override_fajr_end = NULL,
-           manual_override_zuhr_end = NULL,
-           manual_override_asr_end = NULL,
-           manual_override_maghrib_end = NULL,
-           manual_override_isha_end = NULL,
-           updated_at = datetime('now')
+  // Jumu'ah Prayer Settings
+  app.put(
+    '/api/admin/jumuah',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const admin = (req as express.Request & { admin: { username: string } }).admin;
+      const { bayanTime, khutbahTime, jumuahTime, showAllWeek, noteEn, noteUr } = req.body || {};
+      const cleanBayan = bayanTime ? String(bayanTime).trim() : '';
+      const cleanKhutbah = khutbahTime ? String(khutbahTime).trim() : '';
+      const cleanTime = jumuahTime ? String(jumuahTime).trim() : '';
+      if (cleanBayan && !isValidTime24(cleanBayan)) {
+        res.status(400).json({ error: 'Bayan time must be HH:MM (24h)' });
+        return;
+      }
+      if (cleanKhutbah && !isValidTime24(cleanKhutbah)) {
+        res.status(400).json({ error: 'Khutbah time must be HH:MM (24h)' });
+        return;
+      }
+      if (cleanTime && !isValidTime24(cleanTime)) {
+        res.status(400).json({ error: 'Jumuah time must be HH:MM (24h)' });
+        return;
+      }
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
+      await db.run(
+        `UPDATE mosque_settings SET
+           jumuah_bayan_time = ?,
+           jumuah_khutbah_time = ?,
+           jumuah_time = ?,
+           jumuah_show_all_week = ?,
+           jumuah_note_en = ?,
+           jumuah_note_ur = ?,
+           updated_at = CURRENT_TIMESTAMP
          WHERE id = 1`,
-      ).run();
-    }
-    await fetchAndCacheKarachiDailyData(db, true);
-    res.json({ ok: true });
-  });
+        cleanBayan || '12:30',
+        cleanKhutbah || '13:15',
+        cleanTime || '13:30',
+        showAllWeek ? 1 : 0,
+        String(noteEn || ''),
+        String(noteUr || ''),
+      );
+      await logAdminActivity(
+        db,
+        admin.username,
+        'update',
+        'jumuah',
+        `bayan=${cleanBayan || '12:30'}, khutbah=${cleanKhutbah || '13:15'}, salah=${cleanTime || '13:30'}`,
+      );
+      res.json({ ok: true });
+    }),
+  );
+
+  // Hijri Date Settings
+  app.put(
+    '/api/admin/hijri',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const admin = (req as express.Request & { admin: { username: string } }).admin;
+      const {
+        adjustmentDays,
+        manualOverrideEnabled,
+        manualHijriDay,
+        manualHijriMonthEn,
+        manualHijriMonthAr,
+        manualHijriYear,
+        resetToApi,
+      } = req.body || {};
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
+
+      if (resetToApi) {
+        await db.run(
+          `UPDATE hijri_date_settings SET
+             adjustment_days = 0,
+             manual_override_enabled = 0,
+             manual_hijri_day = NULL,
+             manual_hijri_month_en = NULL,
+             manual_hijri_month_ar = NULL,
+             manual_hijri_year = NULL,
+             updated_at = CURRENT_TIMESTAMP
+           WHERE id = 1`,
+        );
+        await fetchAndCacheKarachiDailyData(db, true);
+        await logAdminActivity(db, admin.username, 'reset', 'hijri', 'Reset to AlAdhan API');
+        res.json({ ok: true });
+        return;
+      }
+
+      const adj = Number(adjustmentDays ?? 0);
+      if (![-1, 0, 1].includes(adj)) {
+        res.status(400).json({ error: 'Hijri adjustment must be -1, 0, or 1' });
+        return;
+      }
+
+      await db.run(
+        `UPDATE hijri_date_settings SET
+           adjustment_days = ?,
+           manual_override_enabled = ?,
+           manual_hijri_day = ?,
+           manual_hijri_month_en = ?,
+           manual_hijri_month_ar = ?,
+           manual_hijri_year = ?,
+           updated_at = CURRENT_TIMESTAMP
+         WHERE id = 1`,
+        adj,
+        manualOverrideEnabled ? 1 : 0,
+        manualHijriDay ? Number(manualHijriDay) : null,
+        manualHijriMonthEn ? String(manualHijriMonthEn).trim() : null,
+        manualHijriMonthAr ? String(manualHijriMonthAr).trim() : null,
+        manualHijriYear ? Number(manualHijriYear) : null,
+      );
+
+      await fetchAndCacheKarachiDailyData(db, true);
+      await logAdminActivity(
+        db,
+        admin.username,
+        'update',
+        'hijri',
+        `adj=${adj}, manual=${Boolean(manualOverrideEnabled)}`,
+      );
+      res.json({ ok: true });
+    }),
+  );
+
+  // Prayer Ending & Qaza Settings
+  app.put(
+    '/api/admin/qaza',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const admin = (req as express.Request & { admin: { username: string } }).admin;
+      const {
+        enabledOnPublic,
+        jurisprudencePolicy,
+        zuhrEndRule,
+        ishaEndRule,
+        warningThresholdMinutes,
+        manualFajrEnd,
+        manualZuhrEnd,
+        manualAsrEnd,
+        manualMaghribEnd,
+        manualIshaEnd,
+        authorityVerifiedNote,
+      } = req.body || {};
+
+      const policy = jurisprudencePolicy === 'standard' ? 'standard' : 'hanafi';
+      const zuhrRule = zuhrEndRule === 'asr_standard' ? 'asr_standard' : 'asr_hanafi';
+      const ishaRule = ['subh_sadiq', 'islamic_midnight', 'first_third'].includes(ishaEndRule)
+        ? ishaEndRule
+        : 'subh_sadiq';
+      const warnMin = Number(warningThresholdMinutes ?? 20);
+      if (!Number.isInteger(warnMin) || warnMin < 0 || warnMin > 90) {
+        res.status(400).json({ error: 'Warning threshold must be between 0 and 90 minutes' });
+        return;
+      }
+
+      const cleanOverride = (v: unknown, label: string): string | null => {
+        if (v === null || v === undefined || String(v).trim() === '') return null;
+        const str = String(v).trim();
+        if (!isValidTime24(str)) throw new Error(`Invalid ${label} ending time format (HH:MM)`);
+        return str;
+      };
+
+      try {
+        const f = cleanOverride(manualFajrEnd, 'Fajr');
+        const z = cleanOverride(manualZuhrEnd, 'Zuhr');
+        const a = cleanOverride(manualAsrEnd, 'Asr');
+        const m = cleanOverride(manualMaghribEnd, 'Maghrib');
+        const i = cleanOverride(manualIshaEnd, 'Isha');
+
+        const db = await getDb();
+        if (!ensurePersistentWrite(db, res)) return;
+        await db.run(
+          `UPDATE qaza_settings SET
+             enabled_on_public = ?,
+             jurisprudence_policy = ?,
+             zuhr_end_rule = ?,
+             isha_end_rule = ?,
+             warning_threshold_minutes = ?,
+             manual_override_fajr_end = ?,
+             manual_override_zuhr_end = ?,
+             manual_override_asr_end = ?,
+             manual_override_maghrib_end = ?,
+             manual_override_isha_end = ?,
+             authority_verified_note = ?,
+             updated_at = CURRENT_TIMESTAMP
+           WHERE id = 1`,
+          enabledOnPublic ? 1 : 0,
+          policy,
+          zuhrRule,
+          ishaRule,
+          warnMin,
+          f,
+          z,
+          a,
+          m,
+          i,
+          String(authorityVerifiedNote || '').trim(),
+        );
+        await logAdminActivity(db, admin.username, 'update', 'qaza', `policy=${policy}`);
+        res.json({ ok: true });
+      } catch (err) {
+        res.status(400).json({ error: (err as Error).message });
+      }
+    }),
+  );
+
+  app.post(
+    '/api/admin/qaza/reset',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const { prayerName } = req.body || {};
+      const colMap: Record<string, string> = {
+        fajr: 'manual_override_fajr_end',
+        zuhr: 'manual_override_zuhr_end',
+        asr: 'manual_override_asr_end',
+        maghrib: 'manual_override_maghrib_end',
+        isha: 'manual_override_isha_end',
+      };
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
+
+      if (prayerName && colMap[prayerName]) {
+        await db.run(
+          `UPDATE qaza_settings SET ${colMap[prayerName]} = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = 1`,
+        );
+      } else {
+        await db.run(
+          `UPDATE qaza_settings SET
+             manual_override_fajr_end = NULL,
+             manual_override_zuhr_end = NULL,
+             manual_override_asr_end = NULL,
+             manual_override_maghrib_end = NULL,
+             manual_override_isha_end = NULL,
+             updated_at = CURRENT_TIMESTAMP
+           WHERE id = 1`,
+        );
+      }
+      await fetchAndCacheKarachiDailyData(db, true);
+      res.json({ ok: true });
+    }),
+  );
 
   // Eid Prayer Settings
-  app.put('/api/admin/eid', requireAdmin, (req, res) => {
-    const { isActive, eidType, prayerDate, prayerTime, noteEn, noteUr } = req.body || {};
-    if (eidType !== 'fitr' && eidType !== 'adha') {
-      res.status(400).json({ error: 'Invalid Eid type' });
-      return;
-    }
-    const cleanTime = prayerTime ? String(prayerTime).trim() : '';
-    if (isActive && cleanTime && !isValidTime24(cleanTime)) {
-      res.status(400).json({ error: 'Eid prayer time must be HH:MM (24h)' });
-      return;
-    }
-    const db = getDb();
-    db.prepare(
-      `UPDATE eid_prayer SET
-         is_active = ?,
-         eid_type = ?,
-         prayer_date = ?,
-         prayer_time = ?,
-         note_en = ?,
-         note_ur = ?,
-         updated_at = datetime('now')
-       WHERE id = 1`,
-    ).run(
-      isActive ? 1 : 0,
-      eidType,
-      String(prayerDate || ''),
-      cleanTime,
-      String(noteEn || ''),
-      String(noteUr || ''),
-    );
-    res.json({ ok: true });
-  });
+  app.put(
+    '/api/admin/eid',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const admin = (req as express.Request & { admin: { username: string } }).admin;
+      const { isActive, eidType, prayerDate, prayerTime, noteEn, noteUr } = req.body || {};
+      if (eidType !== 'fitr' && eidType !== 'adha') {
+        res.status(400).json({ error: 'Invalid Eid type' });
+        return;
+      }
+      const cleanTime = prayerTime ? String(prayerTime).trim() : '';
+      if (isActive && cleanTime && !isValidTime24(cleanTime)) {
+        res.status(400).json({ error: 'Eid prayer time must be HH:MM (24h)' });
+        return;
+      }
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
+      await db.run(
+        `UPDATE eid_prayer SET
+           is_active = ?,
+           eid_type = ?,
+           prayer_date = ?,
+           prayer_time = ?,
+           note_en = ?,
+           note_ur = ?,
+           updated_at = CURRENT_TIMESTAMP
+         WHERE id = 1`,
+        isActive ? 1 : 0,
+        eidType,
+        String(prayerDate || ''),
+        cleanTime,
+        String(noteEn || ''),
+        String(noteUr || ''),
+      );
+      await logAdminActivity(
+        db,
+        admin.username,
+        'update',
+        'eid',
+        `active=${Boolean(isActive)}, type=${eidType}`,
+      );
+      res.json({ ok: true });
+    }),
+  );
 
   // Announcements & Notification Dispatch
-  app.post('/api/admin/announcements', requireAdmin, (req, res) => {
-    const admin = (req as express.Request & { admin: { username: string } }).admin;
-    const {
-      titleEn,
-      titleUr,
-      bodyEn,
-      bodyUr,
-      category,
-      priority,
-      startTime,
-      imageUrl,
-      isPublished,
-      startDate,
-      expiryDate,
-      sendPush,
-    } = req.body || {};
-    if (!titleEn || !bodyEn) {
-      res.status(400).json({ error: 'Announcement title and body are required' });
-      return;
-    }
-    const cleanImg = String(imageUrl || '').trim();
-    if (!isSafeHttpUrl(cleanImg)) {
-      res.status(400).json({ error: 'Image URL must be a valid http(s) URL or relative path.' });
-      return;
-    }
-    const { base, extended } = mapExtendedCategory(String(category || 'general'));
-    const prio = ['normal', 'high', 'emergency'].includes(String(priority))
-      ? String(priority)
-      : extended === 'emergency'
-        ? 'emergency'
-        : 'normal';
-    const db = getDb();
-    const result = db
-      .prepare(
+  app.post(
+    '/api/admin/announcements',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const admin = (req as express.Request & { admin: { username: string } }).admin;
+      const {
+        titleEn,
+        titleUr,
+        bodyEn,
+        bodyUr,
+        category,
+        priority,
+        startTime,
+        imageUrl,
+        isPublished,
+        startDate,
+        expiryDate,
+        sendPush,
+      } = req.body || {};
+      if (!titleEn || !bodyEn) {
+        res.status(400).json({ error: 'Announcement title and body are required' });
+        return;
+      }
+      const cleanImg = String(imageUrl || '').trim();
+      if (!isSafeHttpUrl(cleanImg)) {
+        res.status(400).json({ error: 'Image URL must be a valid http(s) URL or relative path.' });
+        return;
+      }
+      const { base, extended } = mapExtendedCategory(String(category || 'general'));
+      const prio = ['normal', 'high', 'emergency'].includes(String(priority))
+        ? String(priority)
+        : extended === 'emergency'
+          ? 'emergency'
+          : 'normal';
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
+      const result = await db.run(
         `INSERT INTO announcements (title_en, title_ur, body_en, body_ur, category, extended_category, priority, start_time, image_url, is_published, start_date, expiry_date)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
         String(titleEn).trim(),
         String(titleUr || '').trim(),
         String(bodyEn).trim(),
@@ -1347,255 +1810,290 @@ export function createApiApp(): express.Express {
         expiryDate ? String(expiryDate) : null,
       );
 
-    if (isPublished && sendPush) {
-      db.prepare(
-        `INSERT INTO notification_dispatches (announcement_id, title, body) VALUES (?, ?, ?)`,
-      ).run(Number(result.lastInsertRowid), String(titleEn).trim(), String(bodyEn).trim());
-    }
-    logAdminActivity(db, admin.username, 'create', 'announcements', String(titleEn).trim());
+      if (isPublished && sendPush) {
+        await db.run(
+          `INSERT INTO notification_dispatches (announcement_id, title, body) VALUES (?, ?, ?)`,
+          Number(result.lastInsertRowid),
+          String(titleEn).trim(),
+          String(bodyEn).trim(),
+        );
+      }
+      await logAdminActivity(db, admin.username, 'create', 'announcements', String(titleEn).trim());
 
-    res.json({ ok: true, id: Number(result.lastInsertRowid) });
-  });
+      res.json({ ok: true, id: Number(result.lastInsertRowid) });
+    }),
+  );
 
-  app.put('/api/admin/announcements/:id', requireAdmin, (req, res) => {
-    const admin = (req as express.Request & { admin: { username: string } }).admin;
-    const id = Number(req.params.id);
-    const {
-      titleEn,
-      titleUr,
-      bodyEn,
-      bodyUr,
-      category,
-      priority,
-      startTime,
-      imageUrl,
-      isPublished,
-      startDate,
-      expiryDate,
-      sendPush,
-    } = req.body || {};
-    if (!Number.isInteger(id) || !titleEn || !bodyEn) {
-      res.status(400).json({ error: 'Valid announcement ID, title, and body are required' });
-      return;
-    }
-    const cleanImg = String(imageUrl || '').trim();
-    if (!isSafeHttpUrl(cleanImg)) {
-      res.status(400).json({ error: 'Image URL must be a valid http(s) URL or relative path.' });
-      return;
-    }
-    const { base, extended } = mapExtendedCategory(String(category || 'general'));
-    const prio = ['normal', 'high', 'emergency'].includes(String(priority))
-      ? String(priority)
-      : extended === 'emergency'
-        ? 'emergency'
-        : 'normal';
-    const db = getDb();
+  app.put(
+    '/api/admin/announcements/:id',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const admin = (req as express.Request & { admin: { username: string } }).admin;
+      const id = Number(req.params.id);
+      const {
+        titleEn,
+        titleUr,
+        bodyEn,
+        bodyUr,
+        category,
+        priority,
+        startTime,
+        imageUrl,
+        isPublished,
+        startDate,
+        expiryDate,
+        sendPush,
+      } = req.body || {};
+      if (!Number.isInteger(id) || !titleEn || !bodyEn) {
+        res.status(400).json({ error: 'Valid announcement ID, title, and body are required' });
+        return;
+      }
+      const cleanImg = String(imageUrl || '').trim();
+      if (!isSafeHttpUrl(cleanImg)) {
+        res.status(400).json({ error: 'Image URL must be a valid http(s) URL or relative path.' });
+        return;
+      }
+      const { base, extended } = mapExtendedCategory(String(category || 'general'));
+      const prio = ['normal', 'high', 'emergency'].includes(String(priority))
+        ? String(priority)
+        : extended === 'emergency'
+          ? 'emergency'
+          : 'normal';
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
 
-    db.prepare(
-      `UPDATE announcements SET
-         title_en = ?,
-         title_ur = ?,
-         body_en = ?,
-         body_ur = ?,
-         category = ?,
-         extended_category = ?,
-         priority = ?,
-         start_time = ?,
-         image_url = ?,
-         is_published = ?,
-         start_date = ?,
-         expiry_date = ?,
-         updated_at = datetime('now')
-       WHERE id = ?`,
-    ).run(
-      String(titleEn).trim(),
-      String(titleUr || '').trim(),
-      String(bodyEn).trim(),
-      String(bodyUr || '').trim(),
-      base,
-      extended,
-      prio,
-      String(startTime || '').trim().slice(0, 20),
-      cleanImg.slice(0, 500),
-      isPublished ? 1 : 0,
-      startDate ? String(startDate) : null,
-      expiryDate ? String(expiryDate) : null,
-      id,
-    );
-    logAdminActivity(db, admin.username, 'update', 'announcements', String(titleEn).trim());
+      await db.run(
+        `UPDATE announcements SET
+           title_en = ?,
+           title_ur = ?,
+           body_en = ?,
+           body_ur = ?,
+           category = ?,
+           extended_category = ?,
+           priority = ?,
+           start_time = ?,
+           image_url = ?,
+           is_published = ?,
+           start_date = ?,
+           expiry_date = ?,
+           updated_at = CURRENT_TIMESTAMP
+         WHERE id = ?`,
+        String(titleEn).trim(),
+        String(titleUr || '').trim(),
+        String(bodyEn).trim(),
+        String(bodyUr || '').trim(),
+        base,
+        extended,
+        prio,
+        String(startTime || '').trim().slice(0, 20),
+        cleanImg.slice(0, 500),
+        isPublished ? 1 : 0,
+        startDate ? String(startDate) : null,
+        expiryDate ? String(expiryDate) : null,
+        id,
+      );
+      await logAdminActivity(db, admin.username, 'update', 'announcements', String(titleEn).trim());
 
-    if (isPublished && sendPush) {
-      db.prepare(
-        `INSERT INTO notification_dispatches (announcement_id, title, body) VALUES (?, ?, ?)`,
-      ).run(id, String(titleEn).trim(), String(bodyEn).trim());
-    }
+      if (isPublished && sendPush) {
+        await db.run(
+          `INSERT INTO notification_dispatches (announcement_id, title, body) VALUES (?, ?, ?)`,
+          id,
+          String(titleEn).trim(),
+          String(bodyEn).trim(),
+        );
+      }
 
-    res.json({ ok: true });
-  });
+      res.json({ ok: true });
+    }),
+  );
 
-  app.delete('/api/admin/announcements/:id', requireAdmin, (req, res) => {
-    const admin = (req as express.Request & { admin: { username: string } }).admin;
-    const id = Number(req.params.id);
-    if (!Number.isInteger(id)) {
-      res.status(400).json({ error: 'Invalid announcement ID' });
-      return;
-    }
-    const db = getDb();
-    db.prepare(`DELETE FROM announcements WHERE id = ?`).run(id);
-    logAdminActivity(db, admin.username, 'delete', 'announcements', `#${id}`);
-    res.json({ ok: true });
-  });
+  app.delete(
+    '/api/admin/announcements/:id',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const admin = (req as express.Request & { admin: { username: string } }).admin;
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id)) {
+        res.status(400).json({ error: 'Invalid announcement ID' });
+        return;
+      }
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
+      await db.run(`DELETE FROM announcements WHERE id = ?`, id);
+      await logAdminActivity(db, admin.username, 'delete', 'announcements', `#${id}`);
+      res.json({ ok: true });
+    }),
+  );
 
   // ---------------------------------------------------------------------------
   // RAMADAN SETTINGS & 30-DAY CALENDAR
   // ---------------------------------------------------------------------------
 
-  app.get('/api/admin/ramadan', requireAdmin, (_req, res) => {
-    const db = getDb();
-    const settings = db.prepare(`SELECT * FROM ramadan_settings WHERE id = 1`).get();
-    const calendar = db.prepare(`SELECT * FROM ramadan_calendar ORDER BY day_number ASC`).all();
-    res.json({ settings, calendar });
-  });
+  app.get(
+    '/api/admin/ramadan',
+    requireAdmin,
+    asyncHandler(async (_req, res) => {
+      const db = await getDb();
+      const settings = await db.get(`SELECT * FROM ramadan_settings WHERE id = 1`);
+      const calendar = await db.all(`SELECT * FROM ramadan_calendar ORDER BY day_number ASC`);
+      res.json({ settings, calendar });
+    }),
+  );
 
-  app.put('/api/admin/ramadan', requireAdmin, (req, res) => {
-    const admin = (req as express.Request & { admin: { username: string } }).admin;
-    const b = req.body || {};
-    const db = getDb();
-    db.prepare(
-      `UPDATE ramadan_settings SET
-         is_enabled = ?,
-         year_hijri = ?,
-         taraweeh_time = ?,
-         taraweeh_note_en = ?,
-         taraweeh_note_ur = ?,
-         khatam_date = ?,
-         khatam_note_en = ?,
-         khatam_note_ur = ?,
-         laylat_qadr_note_en = ?,
-         laylat_qadr_note_ur = ?,
-         eid_note_en = ?,
-         eid_note_ur = ?,
-         updated_at = datetime('now')
-       WHERE id = 1`,
-    ).run(
-      b.isEnabled ? 1 : 0,
-      Number(b.yearHijri) || 1447,
-      String(b.taraweehTime || '').trim(),
-      String(b.taraweehNoteEn || '').trim(),
-      String(b.taraweehNoteUr || '').trim(),
-      String(b.khatamDate || '').trim(),
-      String(b.khatamNoteEn || '').trim(),
-      String(b.khatamNoteUr || '').trim(),
-      String(b.laylatQadrNoteEn || '').trim(),
-      String(b.laylatQadrNoteUr || '').trim(),
-      String(b.eidNoteEn || '').trim(),
-      String(b.eidNoteUr || '').trim(),
-    );
-    logAdminActivity(db, admin.username, 'update', 'ramadan', `enabled=${b.isEnabled ? 'yes' : 'no'}`);
-    res.json({ ok: true });
-  });
+  app.put(
+    '/api/admin/ramadan',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const admin = (req as express.Request & { admin: { username: string } }).admin;
+      const b = req.body || {};
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
+      await db.run(
+        `UPDATE ramadan_settings SET
+           is_enabled = ?,
+           year_hijri = ?,
+           taraweeh_time = ?,
+           taraweeh_note_en = ?,
+           taraweeh_note_ur = ?,
+           khatam_date = ?,
+           khatam_note_en = ?,
+           khatam_note_ur = ?,
+           laylat_qadr_note_en = ?,
+           laylat_qadr_note_ur = ?,
+           eid_note_en = ?,
+           eid_note_ur = ?,
+           updated_at = CURRENT_TIMESTAMP
+         WHERE id = 1`,
+        b.isEnabled ? 1 : 0,
+        Number(b.yearHijri) || 1447,
+        String(b.taraweehTime || '').trim(),
+        String(b.taraweehNoteEn || '').trim(),
+        String(b.taraweehNoteUr || '').trim(),
+        String(b.khatamDate || '').trim(),
+        String(b.khatamNoteEn || '').trim(),
+        String(b.khatamNoteUr || '').trim(),
+        String(b.laylatQadrNoteEn || '').trim(),
+        String(b.laylatQadrNoteUr || '').trim(),
+        String(b.eidNoteEn || '').trim(),
+        String(b.eidNoteUr || '').trim(),
+      );
+      await logAdminActivity(db, admin.username, 'update', 'ramadan', `enabled=${b.isEnabled ? 'yes' : 'no'}`);
+      res.json({ ok: true });
+    }),
+  );
 
-  app.put('/api/admin/ramadan/calendar', requireAdmin, (req, res) => {
-    const admin = (req as express.Request & { admin: { username: string } }).admin;
-    const days = Array.isArray(req.body?.days) ? req.body.days : [];
-    const db = getDb();
-    const upsert = db.prepare(
-      `INSERT INTO ramadan_calendar (day_number, gregorian_date, sehri_end, iftar_time, note_en, note_ur)
-       VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT(day_number) DO UPDATE SET
-         gregorian_date = excluded.gregorian_date,
-         sehri_end = excluded.sehri_end,
-         iftar_time = excluded.iftar_time,
-         note_en = excluded.note_en,
-         note_ur = excluded.note_ur`,
-    );
-    db.exec('BEGIN');
-    try {
-      for (const row of days) {
-        const dayNum = Number(row.dayNumber ?? row.day_number);
-        if (!Number.isInteger(dayNum) || dayNum < 1 || dayNum > 30) continue;
-        upsert.run(
-          dayNum,
-          String(row.gregorianDate ?? row.gregorian_date ?? '').trim(),
-          String(row.sehriEnd ?? row.sehri_end ?? '').trim(),
-          String(row.iftarTime ?? row.iftar_time ?? '').trim(),
-          String(row.noteEn ?? row.note_en ?? '').trim(),
-          String(row.noteUr ?? row.note_ur ?? '').trim(),
-        );
+  app.put(
+    '/api/admin/ramadan/calendar',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const admin = (req as express.Request & { admin: { username: string } }).admin;
+      const days = Array.isArray(req.body?.days) ? req.body.days : [];
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
+      try {
+        await db.transaction(async (tx) => {
+          for (const row of days) {
+            const dayNum = Number(row.dayNumber ?? row.day_number);
+            if (!Number.isInteger(dayNum) || dayNum < 1 || dayNum > 30) continue;
+            await tx.run(
+              `INSERT INTO ramadan_calendar (day_number, gregorian_date, sehri_end, iftar_time, note_en, note_ur)
+               VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT(day_number) DO UPDATE SET
+                 gregorian_date = excluded.gregorian_date,
+                 sehri_end = excluded.sehri_end,
+                 iftar_time = excluded.iftar_time,
+                 note_en = excluded.note_en,
+                 note_ur = excluded.note_ur`,
+              dayNum,
+              String(row.gregorianDate ?? row.gregorian_date ?? '').trim(),
+              String(row.sehriEnd ?? row.sehri_end ?? '').trim(),
+              String(row.iftarTime ?? row.iftar_time ?? '').trim(),
+              String(row.noteEn ?? row.note_en ?? '').trim(),
+              String(row.noteUr ?? row.note_ur ?? '').trim(),
+            );
+          }
+        });
+      } catch (err) {
+        res.status(400).json({ error: (err as Error).message });
+        return;
       }
-      db.exec('COMMIT');
-    } catch (err) {
-      db.exec('ROLLBACK');
-      res.status(400).json({ error: (err as Error).message });
-      return;
-    }
-    logAdminActivity(db, admin.username, 'update', 'ramadan_calendar', `${days.length} rows`);
-    res.json({ ok: true });
-  });
+      await logAdminActivity(db, admin.username, 'update', 'ramadan_calendar', `${days.length} rows`);
+      res.json({ ok: true });
+    }),
+  );
 
   // ---------------------------------------------------------------------------
   // MOSQUE INFO, EVENTS, CONTACT MESSAGES, AUDIT LOG, BACKUP/RESTORE
   // ---------------------------------------------------------------------------
 
-  app.get('/api/admin/mosque-info', requireAdmin, (_req, res) => {
-    const db = getDb();
-    const info = db.prepare(`SELECT * FROM mosque_info WHERE id = 1`).get();
-    const events = db.prepare(`SELECT * FROM mosque_events ORDER BY event_date ASC, id DESC`).all();
-    res.json({ info, events });
-  });
+  app.get(
+    '/api/admin/mosque-info',
+    requireAdmin,
+    asyncHandler(async (_req, res) => {
+      const db = await getDb();
+      const info = await db.get(`SELECT * FROM mosque_info WHERE id = 1`);
+      const events = await db.all(`SELECT * FROM mosque_events ORDER BY event_date ASC, id DESC`);
+      res.json({ info, events });
+    }),
+  );
 
-  app.put('/api/admin/mosque-info', requireAdmin, (req, res) => {
-    const admin = (req as express.Request & { admin: { username: string } }).admin;
-    const b = req.body || {};
-    const mapsUrl = String(b.mapsUrl || '').trim();
-    if (!isSafeHttpUrl(mapsUrl)) {
-      res.status(400).json({ error: 'Maps URL must start with http:// or https://' });
-      return;
-    }
-    const db = getDb();
-    db.prepare(
-      `UPDATE mosque_info SET
-         about_en = ?, about_ur = ?, history_en = ?, history_ur = ?,
-         address = ?, phone = ?, whatsapp = ?, email = ?, maps_url = ?,
-         imam_name = ?, imam_bio_en = ?, imam_bio_ur = ?,
-         facilities_en = ?, facilities_ur = ?, updated_at = datetime('now')
-       WHERE id = 1`,
-    ).run(
-      String(b.aboutEn || '').trim(),
-      String(b.aboutUr || '').trim(),
-      String(b.historyEn || '').trim(),
-      String(b.historyUr || '').trim(),
-      String(b.address || '').trim(),
-      String(b.phone || '').trim(),
-      String(b.whatsapp || '').trim(),
-      String(b.email || '').trim(),
-      mapsUrl,
-      String(b.imamName || '').trim(),
-      String(b.imamBioEn || '').trim(),
-      String(b.imamBioUr || '').trim(),
-      String(b.facilitiesEn || '').trim(),
-      String(b.facilitiesUr || '').trim(),
-    );
-    logAdminActivity(db, admin.username, 'update', 'mosque_info', 'Updated mosque profile');
-    res.json({ ok: true });
-  });
+  app.put(
+    '/api/admin/mosque-info',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const admin = (req as express.Request & { admin: { username: string } }).admin;
+      const b = req.body || {};
+      const mapsUrl = String(b.mapsUrl || '').trim();
+      if (!isSafeHttpUrl(mapsUrl)) {
+        res.status(400).json({ error: 'Maps URL must start with http:// or https://' });
+        return;
+      }
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
+      await db.run(
+        `UPDATE mosque_info SET
+           about_en = ?, about_ur = ?, history_en = ?, history_ur = ?,
+           address = ?, phone = ?, whatsapp = ?, email = ?, maps_url = ?,
+           imam_name = ?, imam_bio_en = ?, imam_bio_ur = ?,
+           facilities_en = ?, facilities_ur = ?, updated_at = CURRENT_TIMESTAMP
+         WHERE id = 1`,
+        String(b.aboutEn || '').trim(),
+        String(b.aboutUr || '').trim(),
+        String(b.historyEn || '').trim(),
+        String(b.historyUr || '').trim(),
+        String(b.address || '').trim(),
+        String(b.phone || '').trim(),
+        String(b.whatsapp || '').trim(),
+        String(b.email || '').trim(),
+        mapsUrl,
+        String(b.imamName || '').trim(),
+        String(b.imamBioEn || '').trim(),
+        String(b.imamBioUr || '').trim(),
+        String(b.facilitiesEn || '').trim(),
+        String(b.facilitiesUr || '').trim(),
+      );
+      await logAdminActivity(db, admin.username, 'update', 'mosque_info', 'Updated mosque profile');
+      res.json({ ok: true });
+    }),
+  );
 
-  app.post('/api/admin/events', requireAdmin, (req, res) => {
-    const admin = (req as express.Request & { admin: { username: string } }).admin;
-    const b = req.body || {};
-    if (!String(b.titleEn || '').trim()) {
-      res.status(400).json({ error: 'Event title is required.' });
-      return;
-    }
-    const db = getDb();
-    const result = db
-      .prepare(
+  app.post(
+    '/api/admin/events',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const admin = (req as express.Request & { admin: { username: string } }).admin;
+      const b = req.body || {};
+      if (!String(b.titleEn || '').trim()) {
+        res.status(400).json({ error: 'Event title is required.' });
+        return;
+      }
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
+      const result = await db.run(
         `INSERT INTO mosque_events (
            title_en, title_ur, description_en, description_ur, category,
            event_date, start_time, end_time, location_note, is_published
          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
         String(b.titleEn).trim(),
         String(b.titleUr || '').trim(),
         String(b.descriptionEn || '').trim(),
@@ -1607,83 +2105,122 @@ export function createApiApp(): express.Express {
         String(b.locationNote || '').trim(),
         b.isPublished === false ? 0 : 1,
       );
-    logAdminActivity(db, admin.username, 'create', 'events', String(b.titleEn).trim());
-    res.json({ ok: true, id: Number(result.lastInsertRowid) });
-  });
+      await logAdminActivity(db, admin.username, 'create', 'events', String(b.titleEn).trim());
+      res.json({ ok: true, id: Number(result.lastInsertRowid) });
+    }),
+  );
 
-  app.delete('/api/admin/events/:id', requireAdmin, (req, res) => {
-    const admin = (req as express.Request & { admin: { username: string } }).admin;
-    const id = Number(req.params.id);
-    if (!Number.isInteger(id)) {
-      res.status(400).json({ error: 'Invalid event ID' });
-      return;
-    }
-    const db = getDb();
-    db.prepare(`DELETE FROM mosque_events WHERE id = ?`).run(id);
-    logAdminActivity(db, admin.username, 'delete', 'events', `#${id}`);
-    res.json({ ok: true });
-  });
+  app.delete(
+    '/api/admin/events/:id',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const admin = (req as express.Request & { admin: { username: string } }).admin;
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id)) {
+        res.status(400).json({ error: 'Invalid event ID' });
+        return;
+      }
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
+      await db.run(`DELETE FROM mosque_events WHERE id = ?`, id);
+      await logAdminActivity(db, admin.username, 'delete', 'events', `#${id}`);
+      res.json({ ok: true });
+    }),
+  );
 
-  app.get('/api/admin/contact-messages', requireAdmin, (_req, res) => {
-    const db = getDb();
-    const messages = db.prepare(`SELECT * FROM contact_messages ORDER BY id DESC LIMIT 100`).all();
-    res.json({ messages });
-  });
+  app.get(
+    '/api/admin/contact-messages',
+    requireAdmin,
+    asyncHandler(async (_req, res) => {
+      const db = await getDb();
+      const messages = await db.all(`SELECT * FROM contact_messages ORDER BY id DESC LIMIT 100`);
+      res.json({ messages });
+    }),
+  );
 
-  app.put('/api/admin/contact-messages/:id', requireAdmin, (req, res) => {
-    const id = Number(req.params.id);
-    if (!Number.isInteger(id)) {
-      res.status(400).json({ error: 'Invalid message ID' });
-      return;
-    }
-    const status = ['unread', 'read', 'archived'].includes(String(req.body?.status))
-      ? String(req.body.status)
-      : 'read';
-    const db = getDb();
-    db.prepare(`UPDATE contact_messages SET status = ? WHERE id = ?`).run(status, id);
-    res.json({ ok: true });
-  });
+  app.put(
+    '/api/admin/contact-messages/:id',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id)) {
+        res.status(400).json({ error: 'Invalid message ID' });
+        return;
+      }
+      const status = ['unread', 'read', 'archived'].includes(String(req.body?.status))
+        ? String(req.body.status)
+        : 'read';
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
+      await db.run(`UPDATE contact_messages SET status = ? WHERE id = ?`, status, id);
+      res.json({ ok: true });
+    }),
+  );
 
-  app.delete('/api/admin/contact-messages/:id', requireAdmin, (req, res) => {
-    const admin = (req as express.Request & { admin: { username: string } }).admin;
-    const id = Number(req.params.id);
-    if (!Number.isInteger(id)) {
-      res.status(400).json({ error: 'Invalid message ID' });
-      return;
-    }
-    const db = getDb();
-    db.prepare(`DELETE FROM contact_messages WHERE id = ?`).run(id);
-    logAdminActivity(db, admin.username, 'delete', 'contact_messages', `#${id}`);
-    res.json({ ok: true });
-  });
+  app.delete(
+    '/api/admin/contact-messages/:id',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const admin = (req as express.Request & { admin: { username: string } }).admin;
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id)) {
+        res.status(400).json({ error: 'Invalid message ID' });
+        return;
+      }
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
+      await db.run(`DELETE FROM contact_messages WHERE id = ?`, id);
+      await logAdminActivity(db, admin.username, 'delete', 'contact_messages', `#${id}`);
+      res.json({ ok: true });
+    }),
+  );
 
-  app.get('/api/admin/activity', requireAdmin, (_req, res) => {
-    const db = getDb();
-    const logs = db.prepare(`SELECT * FROM admin_audit_log ORDER BY id DESC LIMIT 100`).all();
-    res.json({ logs });
-  });
+  app.get(
+    '/api/admin/activity',
+    requireAdmin,
+    asyncHandler(async (_req, res) => {
+      const db = await getDb();
+      const logs = await db.all(`SELECT * FROM admin_audit_log ORDER BY id DESC LIMIT 100`);
+      res.json({ logs });
+    }),
+  );
 
-  app.get('/api/admin/export', requireAdmin, (_req, res) => {
-    const db = getDb();
-    const backup = {
-      exportedAt: new Date().toISOString(),
-      version: 1,
-      mosque_settings: db.prepare(`SELECT * FROM mosque_settings WHERE id = 1`).get(),
-      prayer_schedule: db.prepare(`SELECT * FROM prayer_schedule ORDER BY month ASC, day ASC`).all(),
-      prayer_schedule_backups: db.prepare(`SELECT id, label, reason, created_by, row_count, created_at FROM prayer_schedule_backups ORDER BY id DESC`).all(),
-      prayer_schedule_history: db.prepare(`SELECT * FROM prayer_schedule_history ORDER BY id DESC LIMIT 200`).all(),
-      prayer_overrides: db.prepare(`SELECT * FROM prayer_overrides`).all(),
-      hijri_date_settings: db.prepare(`SELECT * FROM hijri_date_settings WHERE id = 1`).get(),
-      qaza_settings: db.prepare(`SELECT * FROM qaza_settings WHERE id = 1`).get(),
-      eid_prayer: db.prepare(`SELECT * FROM eid_prayer WHERE id = 1`).get(),
-      announcements: db.prepare(`SELECT * FROM announcements ORDER BY id ASC`).all(),
-      ramadan_settings: db.prepare(`SELECT * FROM ramadan_settings WHERE id = 1`).get(),
-      ramadan_calendar: db.prepare(`SELECT * FROM ramadan_calendar ORDER BY day_number ASC`).all(),
-      mosque_info: db.prepare(`SELECT * FROM mosque_info WHERE id = 1`).get(),
-      mosque_events: db.prepare(`SELECT * FROM mosque_events ORDER BY id ASC`).all(),
-    };
-    res.setHeader('Content-Disposition', 'attachment; filename="masjid-e-bilal-backup.json"');
-    res.json(backup);
+  app.get(
+    '/api/admin/export',
+    requireAdmin,
+    asyncHandler(async (_req, res) => {
+      const db = await getDb();
+      const backup = {
+        exportedAt: new Date().toISOString(),
+        version: 1,
+        mosque_settings: await db.get(`SELECT * FROM mosque_settings WHERE id = 1`),
+        prayer_schedule: await db.all(
+          `SELECT * FROM prayer_schedule ORDER BY month ASC, day ASC`,
+        ),
+        prayer_schedule_backups: await db.all(
+          `SELECT id, label, reason, created_by, row_count, created_at FROM prayer_schedule_backups ORDER BY id DESC`,
+        ),
+        prayer_schedule_history: await db.all(
+          `SELECT * FROM prayer_schedule_history ORDER BY id DESC LIMIT 200`,
+        ),
+        prayer_overrides: await db.all(`SELECT * FROM prayer_overrides`),
+        hijri_date_settings: await db.get(`SELECT * FROM hijri_date_settings WHERE id = 1`),
+        qaza_settings: await db.get(`SELECT * FROM qaza_settings WHERE id = 1`),
+        eid_prayer: await db.get(`SELECT * FROM eid_prayer WHERE id = 1`),
+        announcements: await db.all(`SELECT * FROM announcements ORDER BY id ASC`),
+        ramadan_settings: await db.get(`SELECT * FROM ramadan_settings WHERE id = 1`),
+        ramadan_calendar: await db.all(`SELECT * FROM ramadan_calendar ORDER BY day_number ASC`),
+        mosque_info: await db.get(`SELECT * FROM mosque_info WHERE id = 1`),
+        mosque_events: await db.all(`SELECT * FROM mosque_events ORDER BY id ASC`),
+      };
+      res.setHeader('Content-Disposition', 'attachment; filename="masjid-e-bilal-backup.json"');
+      res.json(backup);
+    }),
+  );
+
+  app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+    if (res.headersSent) return;
+    res.status(500).json({ error: err?.message || 'Internal server error' });
   });
 
   return app;

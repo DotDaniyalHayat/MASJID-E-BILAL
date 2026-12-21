@@ -133,7 +133,8 @@ export const AdminPlatformTabs: React.FC<AdminPlatformTabsProps> = ({
       }),
     });
     if (!res.ok) {
-      onNotify('Failed to save Ramadan settings', true);
+      const j = await res.json().catch(() => ({}));
+      onNotify(j.error || 'Failed to save Ramadan settings', true);
       return;
     }
     onNotify('Ramadan settings saved.');
@@ -148,7 +149,8 @@ export const AdminPlatformTabs: React.FC<AdminPlatformTabsProps> = ({
       body: JSON.stringify({ days: filled }),
     });
     if (!res.ok) {
-      onNotify('Failed to save Ramadan calendar', true);
+      const j = await res.json().catch(() => ({}));
+      onNotify(j.error || 'Failed to save Ramadan calendar', true);
       return;
     }
     onNotify('Ramadan calendar saved.');
@@ -201,7 +203,8 @@ export const AdminPlatformTabs: React.FC<AdminPlatformTabsProps> = ({
       }),
     });
     if (!res.ok) {
-      onNotify('Failed to create event', true);
+      const j = await res.json().catch(() => ({}));
+      onNotify(j.error || 'Failed to create event', true);
       return;
     }
     setEvTitleEn('');

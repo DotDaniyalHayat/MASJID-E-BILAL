@@ -307,7 +307,7 @@ export default function App() {
 
   const fetchPlatform = useCallback(async () => {
     try {
-      const res = await fetch('/api/platform/public');
+      const res = await fetch('/api/platform/public', { cache: 'no-store' });
       if (!res.ok) return;
       const json = (await res.json()) as PublicPlatformPayload;
       setPlatform(json);
@@ -322,11 +322,13 @@ export default function App() {
     const interval = window.setInterval(() => {
       if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
         fetchTimetable(false);
+        fetchPlatform();
       }
-    }, 1000 * 60 * 5);
+    }, 1000 * 60 * 2);
     const onVisibilityOrFocus = () => {
       if (typeof document === 'undefined' || document.visibilityState === 'visible') {
         fetchTimetable(true);
+        fetchPlatform();
       }
     };
     document.addEventListener('visibilitychange', onVisibilityOrFocus);

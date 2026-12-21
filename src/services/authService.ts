@@ -1,5 +1,8 @@
 export const ADMIN_TOKEN_KEY = 'masjid_admin_token';
 
+// Keep auth token strictly in memory (HttpOnly cookies handle reload persistence).
+let inMemoryAdminToken = '';
+
 export interface LoginDiagnosticEntry {
   id: string;
   timestamp: string;
@@ -19,34 +22,45 @@ export interface AuthUrlInfo {
   isSameOrigin: boolean;
 }
 
+export interface SessionStatus {
+  authenticated: boolean;
+  username?: string;
+  email?: string;
+  role?: string;
+  needsSetup?: boolean;
+  persistentStorage?: boolean;
+  storageDialect?: 'postgres' | 'sqlite';
+  sessionSecretConfigured?: boolean;
+  envAdminConfigured?: boolean;
+}
+
 export interface LoginResult {
   ok: boolean;
   status: number;
   username?: string;
+  email?: string;
   role?: string;
   token?: string;
+  persistentStorage?: boolean;
   error?: string;
 }
 
-export function getStoredAdminToken(): string {
+export function clearLegacyStoredTokens(): void {
   try {
-    return sessionStorage.getItem(ADMIN_TOKEN_KEY) || '';
+    sessionStorage.removeItem(ADMIN_TOKEN_KEY);
   } catch {
-    return '';
+    // Ignore storage access restrictions
   }
 }
 
+export function getStoredAdminToken(): string {
+  return inMemoryAdminToken;
+}
+
 export function setStoredAdminToken(token: string): boolean {
-  try {
-    if (token) {
-      sessionStorage.setItem(ADMIN_TOKEN_KEY, token);
-    } else {
-      sessionStorage.removeItem(ADMIN_TOKEN_KEY);
-    }
-    return true;
-  } catch {
-    return false;
-  }
+  inMemoryAdminToken = token || '';
+  clearLegacyStoredTokens();
+  return true;
 }
 
 export function getAuthUrlInfo(): AuthUrlInfo {
@@ -58,8 +72,6 @@ export function getAuthUrlInfo(): AuthUrlInfo {
     ''
   ).trim();
 
-  // Always prefer window.location.origin when available to ensure same-origin requests
-  // and prevent cross-origin network errors or CORS blocks across preview/dev/production environments.
   if (pageOrigin) {
     return {
       baseUrl: pageOrigin.replace(/\/+$/, ''),
@@ -160,12 +172,21 @@ export async function adminFetch(path: string, init: RequestInit = {}): Promise<
   if (token && !headers.has('Authorization')) {
     headers.set('Authorization', `Bearer ${token}`);
   }
-  return fetch(url, { ...init, headers, credentials: 'include' });
+  if (!headers.has('X-Requested-With')) {
+    headers.set('X-Requested-With', 'XMLHttpRequest');
+  }
+  return fetch(url, {
+    ...init,
+    headers,
+    credentials: 'include',
+    cache: 'no-store',
+  });
 }
 
 export async function checkAdminSession(
   onLog?: (entry: LoginDiagnosticEntry) => void,
-): Promise<{ authenticated: boolean; username?: string; role?: string }> {
+): Promise<SessionStatus> {
+  clearLegacyStoredTokens();
   const urlInfo = getAuthUrlInfo();
   const targetUrl = resolveAuthApiUrl('/api/admin/session');
   const startMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -175,7 +196,7 @@ export async function checkAdminSession(
       targetUrl,
       urlSource: urlInfo.source,
       pageOrigin: urlInfo.pageOrigin,
-      hasStoredToken: Boolean(getStoredAdminToken()),
+      hasMemoryToken: Boolean(getStoredAdminToken()),
     }),
   );
 
@@ -184,7 +205,7 @@ export async function checkAdminSession(
     const durationMs = Math.round(
       (typeof performance !== 'undefined' ? performance.now() : Date.now()) - startMs,
     );
-    const data = await res.json();
+    const data = (await res.json()) as SessionStatus;
     onLog?.(
       createDiagnosticEntry(
         data.authenticated ? 'success' : 'info',
@@ -192,7 +213,13 @@ export async function checkAdminSession(
         data.authenticated
           ? `Active session verified (${data.username || 'admin'})`
           : 'No active administrator session',
-        { status: res.status, durationMs, authenticated: Boolean(data.authenticated) },
+        {
+          status: res.status,
+          durationMs,
+          authenticated: Boolean(data.authenticated),
+          persistentStorage: data.persistentStorage,
+          storageDialect: data.storageDialect,
+        },
       ),
     );
     return data;
@@ -218,7 +245,7 @@ export async function loginAdmin(params: {
   onLog?: (entry: LoginDiagnosticEntry) => void;
 }): Promise<LoginResult> {
   const { username, password, onLog } = params;
-  const cleanUsername = username.trim();
+  const cleanIdentifier = username.trim();
   const urlInfo = getAuthUrlInfo();
   const targetUrl = resolveAuthApiUrl('/api/admin/login');
   const startMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -227,10 +254,8 @@ export async function loginAdmin(params: {
     createDiagnosticEntry('info', 'URL_RESOLVED', 'Resolved absolute authentication endpoint', {
       targetUrl,
       urlSource: urlInfo.source,
-      configuredAppUrl: urlInfo.rawConfiguredUrl || '(unset)',
       pageOrigin: urlInfo.pageOrigin,
       isSameOrigin: urlInfo.isSameOrigin,
-      mixedContentUpgraded: urlInfo.mixedContentUpgraded,
     }),
   );
 
@@ -255,7 +280,7 @@ export async function loginAdmin(params: {
       method: 'POST',
       targetUrl,
       credentials: 'include',
-      username: cleanUsername,
+      identifier: cleanIdentifier,
       online: typeof navigator !== 'undefined' ? navigator.onLine : true,
     }),
   );
@@ -266,10 +291,12 @@ export async function loginAdmin(params: {
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
       },
       credentials: 'include',
+      cache: 'no-store',
       signal: controller.signal,
-      body: JSON.stringify({ username: cleanUsername, password }),
+      body: JSON.stringify({ username: cleanIdentifier, password }),
     });
 
     const durationMs = Math.round(
@@ -335,17 +362,21 @@ export async function loginAdmin(params: {
 
     const token = typeof json.token === 'string' ? json.token : '';
     const resolvedUsername =
-      typeof json.username === 'string' && json.username ? json.username : cleanUsername;
-    const role = typeof json.role === 'string' ? json.role : 'admin';
+      typeof json.username === 'string' && json.username ? json.username : cleanIdentifier;
+    const resolvedEmail = typeof json.email === 'string' ? json.email : '';
+    const role = typeof json.role === 'string' ? json.role : 'administrator';
+    const persistentStorage = Boolean(json.persistentStorage);
 
-    const tokenStored = token ? setStoredAdminToken(token) : false;
+    if (token) {
+      setStoredAdminToken(token);
+    }
 
     onLog?.(
       createDiagnosticEntry('success', 'LOGIN_SUCCESS', 'Administrator authenticated successfully', {
         username: resolvedUsername,
         role,
         hasToken: Boolean(token),
-        tokenStored,
+        persistentStorage,
         durationMs,
       }),
     );
@@ -354,8 +385,10 @@ export async function loginAdmin(params: {
       ok: true,
       status: res.status,
       username: resolvedUsername,
+      email: resolvedEmail,
       role,
       token,
+      persistentStorage,
     };
   } catch (err) {
     const durationMs = Math.round(
@@ -387,6 +420,62 @@ export async function loginAdmin(params: {
     };
   } finally {
     window.clearTimeout(timeoutId);
+  }
+}
+
+export async function setupInitialAdmin(params: {
+  username: string;
+  email: string;
+  password: string;
+  onLog?: (entry: LoginDiagnosticEntry) => void;
+}): Promise<LoginResult> {
+  const { username, email, password, onLog } = params;
+  const targetUrl = resolveAuthApiUrl('/api/admin/setup');
+
+  try {
+    const res = await fetch(targetUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+      credentials: 'include',
+      cache: 'no-store',
+      body: JSON.stringify({
+        username: username.trim(),
+        email: email.trim(),
+        password,
+      }),
+    });
+    const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!res.ok) {
+      const serverErr =
+        typeof json.error === 'string' && json.error
+          ? json.error
+          : `Setup failed (Status ${res.status})`;
+      onLog?.(createDiagnosticEntry('error', 'SETUP_REJECTED', serverErr, { status: res.status }));
+      return { ok: false, status: res.status, error: serverErr };
+    }
+
+    const token = typeof json.token === 'string' ? json.token : '';
+    if (token) setStoredAdminToken(token);
+
+    return {
+      ok: true,
+      status: res.status,
+      username: typeof json.username === 'string' ? json.username : username.trim(),
+      email: typeof json.email === 'string' ? json.email : email.trim(),
+      role: typeof json.role === 'string' ? json.role : 'administrator',
+      token,
+      persistentStorage: Boolean(json.persistentStorage),
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 0,
+      error: (err as Error).message || 'Network error during initial setup',
+    };
   }
 }
 

@@ -22,7 +22,6 @@ export interface PrayerEntry {
   sunsetTime12?: string;
   offsetMinutes?: number;
   status?: 'live' | 'cached' | 'manual' | 'unavailable';
-  // Prayer Ending Time & Qaza fields
   astroStart24: string;
   astroStart12: string;
   endTime24: string;
@@ -110,12 +109,12 @@ function buildEndField(
 }
 
 export async function buildTodayTimetablePayload(forceRefreshApi = false) {
-  const db = getDb();
+  const db = await getDb();
   const karachi = getKarachiDateInfo();
   const aladhan = await fetchAndCacheKarachiDailyData(db, forceRefreshApi);
   const astro = aladhan.astronomical;
 
-  const settings = db.prepare(`SELECT * FROM mosque_settings WHERE id = 1`).get() as {
+  const settings = (await db.get<{
     mosque_name_en: string;
     mosque_name_ar: string;
     zuhr_fixed_time: string;
@@ -131,41 +130,37 @@ export async function buildTodayTimetablePayload(forceRefreshApi = false) {
     karachi_city: string;
     karachi_country: string;
     calculation_method: number;
-  };
+  }>(`SELECT * FROM mosque_settings WHERE id = 1`))!;
 
-  const qaza = db
-    .prepare(`SELECT * FROM qaza_settings WHERE id = 1`)
-    .get() as unknown as QazaSettingsRow;
+  const qaza = (await db.get<QazaSettingsRow>(`SELECT * FROM qaza_settings WHERE id = 1`))!;
 
-  const scheduleRows = db
-    .prepare(`SELECT id, month, day, fajr, asr, isha, is_default_pdf FROM prayer_schedule ORDER BY month ASC, day ASC`)
-    .all() as unknown as ScheduleRow[];
+  const scheduleRows = await db.all<ScheduleRow>(
+    `SELECT id, month, day, fajr, asr, isha, is_default_pdf FROM prayer_schedule ORDER BY month ASC, day ASC`,
+  );
 
-  const overridesRaw = db
-    .prepare(`SELECT prayer_name, override_time, is_active FROM prayer_overrides`)
-    .all() as Array<{ prayer_name: string; override_time: string | null; is_active: number }>;
+  const overridesRaw = await db.all<{
+    prayer_name: string;
+    override_time: string | null;
+    is_active: number;
+  }>(`SELECT prayer_name, override_time, is_active FROM prayer_overrides`);
 
   const overrideMap = new Map<string, { time: string | null; active: boolean }>();
   for (const row of overridesRaw) {
-    overrideMap.set(row.prayer_name, { time: row.override_time, active: row.is_active === 1 });
+    overrideMap.set(row.prayer_name, { time: row.override_time, active: Number(row.is_active) === 1 });
   }
 
   const annual = resolveAnnualTimingsForDate(scheduleRows, karachi.month, karachi.day);
 
-  // 1. Fajr Jamaat (PDF annual schedule + optional admin override)
   const fajrOv = overrideMap.get('fajr');
   const fajr24 = fajrOv?.active && fajrOv.time ? fajrOv.time : annual.fajr;
 
-  // 2. Zuhr Jamaat (ALWAYS fixed 1:30 PM unless emergency manual override active)
   const zuhrOv = overrideMap.get('zuhr');
   const zuhrBase = settings.zuhr_fixed_time || '13:30';
   const zuhr24 = zuhrOv?.active && zuhrOv.time ? zuhrOv.time : zuhrBase;
 
-  // 3. Asr Jamaat (PDF annual schedule + optional admin override)
   const asrOv = overrideMap.get('asr');
   const asr24 = asrOv?.active && asrOv.time ? asrOv.time : annual.asr;
 
-  // 4. Maghrib Jamaat (Automatic Karachi Sunset + Admin Offset OR Manual Override)
   const maghribOv = overrideMap.get('maghrib');
   const sunset24 = aladhan.sunsetTime;
   const offset = Number(settings.maghrib_offset_minutes || 0);
@@ -180,17 +175,15 @@ export async function buildTodayTimetablePayload(forceRefreshApi = false) {
     maghrib24 = maghribOv.time;
     maghribStatus = 'manual';
     maghribOverridden = true;
-  } else if (settings.maghrib_auto_enabled === 0 && settings.maghrib_manual_override) {
+  } else if (Number(settings.maghrib_auto_enabled) === 0 && settings.maghrib_manual_override) {
     maghrib24 = settings.maghrib_manual_override;
     maghribStatus = 'manual';
     maghribOverridden = true;
   }
 
-  // 5. Isha Jamaat (PDF annual schedule + optional admin override)
   const ishaOv = overrideMap.get('isha');
   const isha24 = ishaOv?.active && ishaOv.time ? ishaOv.time : annual.isha;
 
-  // Ending Time & Qaza Calculations
   const fajrEnd = buildEndField(
     astro.sunrise,
     qaza.manual_override_fajr_end,
@@ -373,50 +366,51 @@ export async function buildTodayTimetablePayload(forceRefreshApi = false) {
     },
   ];
 
-  const announcements = db
-    .prepare(
-      `SELECT id, title_en, title_ur, body_en, body_ur, category, extended_category, priority, start_time, image_url, start_date, expiry_date, created_at
-       FROM announcements
-       WHERE is_published = 1
-         AND (start_date IS NULL OR start_date = '' OR start_date <= ?)
-         AND (expiry_date IS NULL OR expiry_date = '' OR expiry_date >= ?)
-       ORDER BY CASE priority WHEN 'emergency' THEN 1 WHEN 'high' THEN 2 ELSE 3 END ASC, id DESC`,
-    )
-    .all(karachi.isoDate, karachi.isoDate) as Array<{
-      id: number;
-      title_en: string;
-      title_ur: string;
-      body_en: string;
-      body_ur: string;
-      category: string;
-      extended_category: string;
-      priority: string;
-      start_time: string;
-      image_url: string;
-      start_date: string | null;
-      expiry_date: string | null;
-      created_at: string;
-    }>;
+  const announcements = await db.all<{
+    id: number;
+    title_en: string;
+    title_ur: string;
+    body_en: string;
+    body_ur: string;
+    category: string;
+    extended_category: string;
+    priority: string;
+    start_time: string;
+    image_url: string;
+    start_date: string | null;
+    expiry_date: string | null;
+    created_at: string;
+  }>(
+    `SELECT id, title_en, title_ur, body_en, body_ur, category, extended_category, priority, start_time, image_url, start_date, expiry_date, created_at
+     FROM announcements
+     WHERE is_published = 1
+       AND (start_date IS NULL OR start_date = '' OR start_date <= ?)
+       AND (expiry_date IS NULL OR expiry_date = '' OR expiry_date >= ?)
+     ORDER BY CASE priority WHEN 'emergency' THEN 1 WHEN 'high' THEN 2 ELSE 3 END ASC, id DESC`,
+    karachi.isoDate,
+    karachi.isoDate,
+  );
 
-  const eid = db.prepare(`SELECT * FROM eid_prayer WHERE id = 1`).get() as {
+  const eid = (await db.get<{
     is_active: number;
     eid_type: 'fitr' | 'adha';
     prayer_date: string;
     prayer_time: string;
     note_en: string;
     note_ur: string;
-  };
+  }>(`SELECT * FROM eid_prayer WHERE id = 1`))!;
 
-  const hijriSettings = db
-    .prepare(`SELECT adjustment_days, manual_override_enabled FROM hijri_date_settings WHERE id = 1`)
-    .get() as { adjustment_days: number; manual_override_enabled: number };
+  const hijriSettings = (await db.get<{
+    adjustment_days: number;
+    manual_override_enabled: number;
+  }>(`SELECT adjustment_days, manual_override_enabled FROM hijri_date_settings WHERE id = 1`))!;
 
   const isFriday = karachi.weekdayIndex === 5;
   const bayan24 = (settings.jumuah_bayan_time || '12:30').trim();
   const khutbah24 = (settings.jumuah_khutbah_time || '13:15').trim();
   const jumuah24 = (settings.jumuah_time || '13:30').trim();
   const hasJumuahTime = Boolean(jumuah24);
-  const showJumuah = isFriday || (hasJumuahTime && settings.jumuah_show_all_week === 1);
+  const showJumuah = isFriday || (hasJumuahTime && Number(settings.jumuah_show_all_week) === 1);
 
   return {
     mosque: {
@@ -436,12 +430,12 @@ export async function buildTodayTimetablePayload(forceRefreshApi = false) {
       hijri: {
         ...aladhan.hijri,
         adjustmentDays: hijriSettings.adjustment_days,
-        manualOverrideEnabled: hijriSettings.manual_override_enabled === 1,
+        manualOverrideEnabled: Number(hijriSettings.manual_override_enabled) === 1,
       },
     },
     prayers,
     maghribMeta: {
-      autoEnabled: settings.maghrib_auto_enabled === 1,
+      autoEnabled: Number(settings.maghrib_auto_enabled) === 1,
       sunsetTime24: sunset24,
       sunsetTime12: sunset24 ? formatTime24To12(sunset24) : '',
       offsetMinutes: offset,
@@ -452,12 +446,12 @@ export async function buildTodayTimetablePayload(forceRefreshApi = false) {
       calculationMethod: settings.calculation_method,
     },
     qazaConfig: {
-      enabledOnPublic: qaza.enabled_on_public === 1,
+      enabledOnPublic: Number(qaza.enabled_on_public) === 1,
       jurisprudencePolicy: qaza.jurisprudence_policy,
       zuhrEndRule: qaza.zuhr_end_rule,
       maghribEndRule: qaza.maghrib_end_rule,
       ishaEndRule: qaza.isha_end_rule,
-      warningThresholdMinutes: qaza.warning_threshold_minutes,
+      warningThresholdMinutes: Number(qaza.warning_threshold_minutes),
       authorityVerifiedNote: qaza.authority_verified_note,
       astronomicalSource: astro.source,
       astronomicalFetchedAt: astro.fetchedAt,
@@ -485,12 +479,12 @@ export async function buildTodayTimetablePayload(forceRefreshApi = false) {
       khutbahTime12: khutbah24 ? formatTime24To12(khutbah24) : '',
       time24: jumuah24,
       time12: hasJumuahTime ? formatTime24To12(jumuah24) : '',
-      showAllWeek: settings.jumuah_show_all_week === 1,
+      showAllWeek: Number(settings.jumuah_show_all_week) === 1,
       noteEn: settings.jumuah_note_en,
       noteUr: settings.jumuah_note_ur,
     },
     eid: {
-      isActive: eid.is_active === 1,
+      isActive: Number(eid.is_active) === 1,
       eidType: eid.eid_type,
       prayerDate: eid.prayer_date,
       prayerTime24: eid.prayer_time,
@@ -499,6 +493,6 @@ export async function buildTodayTimetablePayload(forceRefreshApi = false) {
       noteUr: eid.note_ur,
     },
     announcements,
-    scheduleMeta: getScheduleMeta(db),
+    scheduleMeta: await getScheduleMeta(db),
   };
 }
