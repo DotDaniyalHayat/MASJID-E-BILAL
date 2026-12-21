@@ -82,21 +82,21 @@ export const CommunityPage: React.FC<CommunityPageProps> = ({
     : '';
 
   return (
-    <main className="max-w-5xl mx-auto w-full px-3 sm:px-6 pb-16 space-y-5">
-      <div className="ios-glass rounded-2xl p-4 sm:p-5 flex items-center gap-3">
+    <main className="max-w-7xl mx-auto w-full px-4 sm:px-6 pb-16 space-y-6">
+      <div className="ios-glass rounded-2xl p-5 sm:p-6 flex flex-wrap items-center gap-4">
         <button
           type="button"
           onClick={onBackHome}
-          className="min-h-[40px] px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs sm:text-sm font-medium flex items-center gap-1.5 cursor-pointer"
+          className="min-h-[42px] px-4 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-sm font-medium flex items-center gap-2 cursor-pointer whitespace-nowrap"
         >
           <ArrowLeft className={`w-4 h-4 ${isUrdu ? 'rotate-180' : ''}`} />
           <span>{isUrdu ? 'واپس' : 'Home'}</span>
         </button>
         <div>
-          <h1 className={`text-lg sm:text-xl font-bold text-white ${isUrdu ? 'font-urdu' : 'font-display'}`}>
+          <h1 className={`text-xl sm:text-2xl font-bold text-white leading-snug ${isUrdu ? 'font-urdu' : 'font-display'}`}>
             {isUrdu ? 'مسجد کا تعارف، پروگرام اور رابطہ' : 'About, Events & Contact'}
           </h1>
-          <p className="text-xs text-[#93C5FD]">Masjid-e-Bilal · Karachi, Pakistan</p>
+          <p className="text-xs sm:text-sm text-[#93C5FD]">Masjid-e-Bilal · Karachi, Pakistan</p>
         </div>
       </div>
 

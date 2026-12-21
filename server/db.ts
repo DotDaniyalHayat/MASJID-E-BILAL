@@ -1293,12 +1293,25 @@ export async function syncEnvAdminAccount(db: DbClient): Promise<void> {
 
   if (Number(existing.is_default_seeded) === 1) {
     const { hash, salt } = hashPassword(envPassword);
+    let nextUsername = existing.username;
+    if (envUsername && envUsername.toLowerCase() !== existing.username.toLowerCase()) {
+      const collision = await db.get<{ id: number }>(
+        `SELECT id FROM admin_users WHERE LOWER(username) = LOWER(?) AND id != ? LIMIT 1`,
+        envUsername,
+        existing.id,
+      );
+      if (!collision) {
+        nextUsername = envUsername;
+      }
+    }
     await db.run(
       `UPDATE admin_users
-       SET password_hash = ?,
+       SET username = ?,
+           password_hash = ?,
            salt = ?,
            email = CASE WHEN ? != '' THEN ? ELSE email END
        WHERE id = ?`,
+      nextUsername,
       hash,
       salt,
       envEmail,

@@ -701,8 +701,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
             </div>
 
             {loginError && (
-              <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs text-red-800">
-                {loginError}
+              <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs text-red-800 space-y-1">
+                <div>{loginError}</div>
+                {loginError === 'Invalid administrator credentials' &&
+                  sessionMeta?.envAdminConfigured && (
+                    <div className="text-[11px] text-red-700/90">
+                      Check the configured administrator username/email and password in your server
+                      environment secrets (changes require a restart to sync).
+                    </div>
+                  )}
               </div>
             )}
 

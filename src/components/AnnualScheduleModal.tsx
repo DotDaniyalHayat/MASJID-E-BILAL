@@ -82,14 +82,14 @@ export const AnnualScheduleModal: React.FC<AnnualScheduleModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-2xl max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-[#F8FBFF] border border-[#1746B5]/15 shadow-2xl overflow-hidden"
+        className="w-full sm:max-w-3xl max-h-[90dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-[#F8FBFF] border border-[#1746B5]/15 shadow-2xl overflow-hidden"
         dir={isUrdu ? 'rtl' : 'ltr'}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-4 px-5 py-4 bg-[#1746B5] text-[#F8FBFF]">
+        <div className="flex items-center justify-between gap-4 px-6 py-4 bg-[#1746B5] text-[#F8FBFF]">
           <h2
             id="annual-schedule-title"
-            className={`text-base sm:text-lg font-semibold ${isUrdu ? 'font-urdu' : 'font-display tracking-wide'}`}
+            className={`text-lg sm:text-xl font-semibold ${isUrdu ? 'font-urdu' : 'font-display tracking-wide'}`}
           >
             {t.annualScheduleTitle}
           </h2>
@@ -130,19 +130,19 @@ export const AnnualScheduleModal: React.FC<AnnualScheduleModalProps> = ({
                   <th className="py-3 px-2">{t.ishaCol}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#1746B5]/8 text-sm">
+              <tbody className="divide-y divide-[#1746B5]/8 text-sm sm:text-base">
                 {rows.map((row) => (
                   <tr key={row.id} className="hover:bg-[#DBEAFE]/60 transition-colors">
-                    <td className={`py-2.5 px-2 font-medium text-[#0B1F45] tabular-nums ${isUrdu ? 'font-urdu' : ''}`}>
+                    <td className={`py-3 px-3 font-medium text-[#0B1F45] tabular-nums ${isUrdu ? 'font-urdu' : ''}`}>
                       {formatChangeDate(row.month, row.day)}
                     </td>
-                    <td className="py-2.5 px-2 font-mono-tabular text-xs sm:text-sm text-[#1746B5]" dir="ltr">
+                    <td className="py-3 px-3 font-mono-tabular text-sm sm:text-base text-[#1746B5] whitespace-nowrap" dir="ltr">
                       {row.fajr ? formatTime24To12Client(row.fajr) : '—'}
                     </td>
-                    <td className="py-2.5 px-2 font-mono-tabular text-xs sm:text-sm text-[#1746B5]" dir="ltr">
+                    <td className="py-3 px-3 font-mono-tabular text-sm sm:text-base text-[#1746B5] whitespace-nowrap" dir="ltr">
                       {row.asr ? formatTime24To12Client(row.asr) : '—'}
                     </td>
-                    <td className="py-2.5 px-2 font-mono-tabular text-xs sm:text-sm text-[#1746B5]" dir="ltr">
+                    <td className="py-3 px-3 font-mono-tabular text-sm sm:text-base text-[#1746B5] whitespace-nowrap" dir="ltr">
                       {row.isha ? formatTime24To12Client(row.isha) : '—'}
                     </td>
                   </tr>

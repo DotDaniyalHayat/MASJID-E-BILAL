@@ -358,9 +358,9 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
       {(() => {
         const floatingHeader = (
           <header ref={headerRef} className="liquid-glass-header" dir="ltr">
-            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 sm:gap-3 h-[56px] sm:h-[62px] px-2.5 sm:px-4">
-              {/* LEFT: Mobile Menu Trigger + Desktop Left Navigation (Timings, Jumu'ah, Schedule, Menu) */}
-              <div className="justify-self-start flex items-center gap-1 min-w-0">
+            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4 min-h-[70px] sm:min-h-[82px] py-2 px-3 sm:px-5">
+              {/* LEFT: Mobile/Tablet Menu Trigger + Desktop Left Navigation */}
+              <div className="justify-self-start flex items-center gap-1.5 min-w-0">
                 <button
                   type="button"
                   onClick={() => {
@@ -370,20 +370,20 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                   aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
                   aria-expanded={mobileMenuOpen}
                   aria-controls="mobile-navigation-drawer"
-                  className="md:hidden min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl liquid-glass-control hover:bg-white/15 text-white transition-all cursor-pointer"
+                  className="lg:hidden min-h-[42px] min-w-[42px] flex items-center justify-center rounded-xl liquid-glass-control hover:bg-white/15 text-white transition-all cursor-pointer shrink-0"
                 >
-                  {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+                  {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
                 </button>
 
                 <nav
                   aria-label="Primary navigation left"
-                  className="hidden md:flex items-center gap-0.5"
+                  className="hidden lg:flex items-center gap-1"
                 >
                   <button
                     type="button"
                     onClick={() => scrollToSection('section-timings')}
-                    className={`min-h-[32px] px-2 lg:px-2.5 rounded-xl text-xs lg:text-[13px] font-medium text-slate-100 hover:text-white hover:bg-white/12 transition-all cursor-pointer whitespace-nowrap ${
-                      isUrdu ? 'font-urdu leading-none' : ''
+                    className={`min-h-[38px] px-3 rounded-xl text-sm font-medium text-slate-100 hover:text-white hover:bg-white/12 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                      isUrdu ? 'font-urdu leading-snug' : ''
                     }`}
                   >
                     {t.navTimings}
@@ -391,8 +391,8 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                   <button
                     type="button"
                     onClick={() => scrollToSection('section-jumuah')}
-                    className={`min-h-[32px] px-2 lg:px-2.5 rounded-xl text-xs lg:text-[13px] font-medium text-slate-100 hover:text-white hover:bg-white/12 transition-all cursor-pointer whitespace-nowrap ${
-                      isUrdu ? 'font-urdu leading-none' : ''
+                    className={`min-h-[38px] px-3 rounded-xl text-sm font-medium text-slate-100 hover:text-white hover:bg-white/12 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                      isUrdu ? 'font-urdu leading-snug' : ''
                     }`}
                   >
                     {t.navJumuah}
@@ -403,8 +403,8 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                       setQuickMenuOpen(false);
                       setShowScheduleModal(true);
                     }}
-                    className={`min-h-[32px] px-2 lg:px-2.5 rounded-xl text-xs lg:text-[13px] font-medium text-slate-100 hover:text-white hover:bg-white/12 transition-all cursor-pointer whitespace-nowrap ${
-                      isUrdu ? 'font-urdu leading-none' : ''
+                    className={`min-h-[38px] px-3 rounded-xl text-sm font-medium text-slate-100 hover:text-white hover:bg-white/12 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                      isUrdu ? 'font-urdu leading-snug' : ''
                     }`}
                   >
                     {t.navSchedule}
@@ -415,15 +415,15 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                       onClick={() => setQuickMenuOpen((prev) => !prev)}
                       aria-expanded={quickMenuOpen}
                       aria-controls="platform-quick-menu"
-                      className={`min-h-[32px] px-2 lg:px-2.5 rounded-xl text-xs lg:text-[13px] font-medium inline-flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
+                      className={`min-h-[38px] px-3 rounded-xl text-sm font-medium inline-flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                         quickMenuOpen
                           ? 'bg-white/20 text-white shadow-inner'
                           : 'text-slate-100 hover:text-white hover:bg-white/12'
-                      } ${isUrdu ? 'font-urdu leading-none' : ''}`}
+                      } ${isUrdu ? 'font-urdu leading-snug' : ''}`}
                     >
                       <span>{isUrdu ? 'مینو' : 'Menu'}</span>
                       <ChevronDown
-                        className={`w-3.5 h-3.5 text-[#93C5FD] transition-transform duration-200 ${
+                        className={`w-4 h-4 text-[#93C5FD] transition-transform duration-200 ${
                           quickMenuOpen ? 'rotate-180' : ''
                         }`}
                       />
@@ -433,21 +433,21 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
               </div>
 
               {/* CENTER: Prominent Centered Official Logo & Title Stack */}
-              <div className="justify-self-center flex flex-col items-center justify-center text-center min-w-0 pointer-events-none select-none px-1">
+              <div className="justify-self-center flex flex-col items-center justify-center text-center min-w-0 pointer-events-none select-none px-2">
                 <img
                   src="/assets/logo-mark.webp?v=20261219b"
                   alt="Masjid-e-Bilal Official Logo"
-                  width={24}
-                  height={30}
+                  width={36}
+                  height={44}
                   decoding="async"
                   fetchPriority="high"
-                  className="h-6 sm:h-[30px] w-auto mx-auto object-contain shrink-0 drop-shadow-[0_2px_8px_rgba(96,165,250,0.45)]"
+                  className="h-8 sm:h-10 w-auto mx-auto object-contain shrink-0 drop-shadow-[0_2px_10px_rgba(96,165,250,0.45)]"
                 />
-                <h1 className="font-masjid text-[9.5px] min-[390px]:text-[10.5px] sm:text-[11.5px] md:text-[12.5px] font-bold tracking-[0.06em] sm:tracking-[0.10em] text-white whitespace-nowrap leading-none mt-[1px] drop-shadow-[0_2px_8px_rgba(255,255,255,0.25)]">
+                <h1 className="font-masjid text-xs sm:text-sm md:text-[15px] font-bold tracking-[0.08em] sm:tracking-[0.11em] text-white whitespace-nowrap leading-tight mt-0.5 drop-shadow-[0_2px_8px_rgba(255,255,255,0.25)]">
                   MASJID-E-BILAL
                 </h1>
                 <div
-                  className="font-calligraphy text-[8.5px] sm:text-[10px] text-[#DBEAFE] leading-none mt-[1px] whitespace-nowrap"
+                  className="font-calligraphy text-[11px] sm:text-[13px] text-[#DBEAFE] leading-snug whitespace-nowrap"
                   dir="rtl"
                   lang="ar"
                 >
@@ -456,12 +456,12 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
               </div>
 
               {/* RIGHT: Utility Controls (Notices, Animations On, English / اردو, Install, Settings) */}
-              <div className="justify-self-end flex items-center gap-1 min-w-0">
+              <div className="justify-self-end flex items-center gap-1.5 min-w-0">
                 <button
                   type="button"
                   onClick={() => scrollToSection('section-notices')}
-                  className={`hidden md:inline-flex items-center min-h-[32px] px-2 lg:px-2.5 rounded-xl text-xs lg:text-[13px] font-medium text-slate-100 hover:text-white hover:bg-white/12 transition-all cursor-pointer whitespace-nowrap ${
-                    isUrdu ? 'font-urdu leading-none' : ''
+                  className={`hidden lg:inline-flex items-center min-h-[38px] px-3 rounded-xl text-sm font-medium text-slate-100 hover:text-white hover:bg-white/12 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                    isUrdu ? 'font-urdu leading-snug' : ''
                   }`}
                 >
                   {t.navNotices}
@@ -473,28 +473,28 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                   onClick={onToggleReduceMotion}
                   title={reduceMotion ? t.standardMotion : t.reduceMotion}
                   aria-label={reduceMotion ? t.standardMotion : t.reduceMotion}
-                  className={`hidden lg:flex min-h-[32px] px-2 items-center gap-1 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
+                  className={`hidden xl:flex min-h-[38px] px-3 items-center gap-1.5 rounded-xl border text-[13px] font-medium transition-all cursor-pointer shrink-0 ${
                     reduceMotion
                       ? 'border-blue-400 bg-blue-500/20 text-blue-100 shadow-inner'
                       : 'liquid-glass-control text-slate-200 hover:text-white hover:bg-white/15'
                   }`}
                 >
-                  <Sparkles className="w-3.5 h-3.5 shrink-0 text-[#93C5FD]" />
-                  <span className={`whitespace-nowrap ${isUrdu ? 'font-urdu leading-none' : ''}`}>
+                  <Sparkles className="w-4 h-4 shrink-0 text-[#93C5FD]" />
+                  <span className={`whitespace-nowrap ${isUrdu ? 'font-urdu leading-snug' : ''}`}>
                     {reduceMotion ? t.reduceMotion : t.standardMotion}
                   </span>
                 </button>
 
                 {/* Language Switch: English | اردو */}
                 <div
-                  className="flex items-center p-0.5 rounded-xl bg-black/30 border border-white/18 shadow-inner"
+                  className="flex items-center p-0.5 rounded-xl bg-black/30 border border-white/18 shadow-inner shrink-0"
                   role="group"
                   aria-label="Language switch"
                 >
                   <button
                     type="button"
                     onClick={() => onLanguageChange('en')}
-                    className={`min-h-[26px] px-1.5 sm:px-2 rounded-lg text-[11px] font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                    className={`min-h-[34px] px-2.5 sm:px-3 rounded-lg text-xs sm:text-[13px] font-semibold transition-all whitespace-nowrap cursor-pointer ${
                       language === 'en'
                         ? 'bg-blue-600 text-white shadow-md'
                         : 'text-slate-300 hover:text-white'
@@ -506,7 +506,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                   <button
                     type="button"
                     onClick={() => onLanguageChange('ur')}
-                    className={`min-h-[26px] px-1.5 sm:px-2 rounded-lg text-[11px] font-urdu leading-none font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                    className={`min-h-[34px] px-2.5 sm:px-3 rounded-lg text-xs sm:text-[13px] font-urdu leading-snug font-semibold transition-all whitespace-nowrap cursor-pointer ${
                       language === 'ur'
                         ? 'bg-blue-600 text-white shadow-md'
                         : 'text-slate-300 hover:text-white'
@@ -522,9 +522,9 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                     type="button"
                     onClick={install}
                     aria-label="Install Masjid-e-Bilal app"
-                    className="hidden sm:flex min-h-[32px] px-2 items-center gap-1 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-500 transition-all shadow-md cursor-pointer whitespace-nowrap"
+                    className="hidden sm:flex min-h-[38px] px-3 items-center gap-1.5 rounded-xl bg-blue-600 text-white text-[13px] font-semibold hover:bg-blue-500 transition-all shadow-md cursor-pointer whitespace-nowrap shrink-0"
                   >
-                    <Download className="w-3.5 h-3.5" />
+                    <Download className="w-4 h-4" />
                     <span className="hidden xl:inline">Install</span>
                   </button>
                 )}
@@ -539,9 +539,9 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                   }}
                   aria-label={t.adminAccess}
                   title={t.adminAccess}
-                  className="hidden sm:flex min-h-[32px] min-w-[32px] items-center justify-center rounded-xl liquid-glass-control text-slate-200 hover:text-white hover:bg-white/20 transition-all cursor-pointer"
+                  className="hidden sm:flex min-h-[38px] min-w-[38px] items-center justify-center rounded-xl liquid-glass-control text-slate-200 hover:text-white hover:bg-white/20 transition-all cursor-pointer shrink-0"
                 >
-                  <Settings className="w-3.5 h-3.5" />
+                  <Settings className="w-4 h-4" />
                 </button>
               </div>
             </div>
@@ -558,7 +558,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                 role="region"
                 aria-label="Platform sections menu"
                 dir={isUrdu ? 'rtl' : 'ltr'}
-                className="liquid-glass-menu-portal hidden md:grid rounded-[22px] liquid-glass-surface p-2.5 grid-cols-2 lg:grid-cols-3 gap-1.5 shadow-2xl"
+                className="liquid-glass-menu-portal hidden lg:grid rounded-[24px] liquid-glass-surface p-3 grid-cols-3 gap-2 shadow-2xl"
               >
                 <button
                   type="button"
@@ -659,7 +659,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                 role="region"
                 aria-label="Mobile navigation menu"
                 dir={isUrdu ? 'rtl' : 'ltr'}
-                className="liquid-glass-menu-portal md:hidden liquid-glass-surface rounded-[22px] px-3.5 py-3 space-y-1.5 shadow-2xl max-h-[calc(100dvh-90px)] overflow-y-auto"
+                className="liquid-glass-menu-portal lg:hidden liquid-glass-surface rounded-[24px] px-4 py-3.5 space-y-2 shadow-2xl max-h-[calc(100dvh-116px)] overflow-y-auto"
               >
                 <button
                   type="button"
@@ -871,7 +871,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
       {/* Main Content Container */}
       <main
         id="main-content"
-        className="max-w-5xl w-full mx-auto px-3.5 sm:px-5 pt-[74px] sm:pt-[82px] pb-6 flex-1 space-y-4"
+        className="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-[100px] sm:pt-[118px] pb-10 flex-1 space-y-6"
       >
         {!isOnline && (
           <div
@@ -909,15 +909,15 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
         )}
 
         {data && (
-          <div className="space-y-4">
+          <div className="space-y-6">
             {/* TOP LIQUID GLASS STATUS BAR: Left Clock + Dates | Center Crest | Right Active Period */}
             <section
               aria-label="Current dates, Karachi local time, and next prayer countdown"
               dir="ltr"
-              className="liquid-glass-surface rounded-[24px] px-4 sm:px-5 py-3 sm:py-3.5 grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-center gap-3"
+              className="liquid-glass-surface rounded-[28px] px-5 sm:px-7 py-5 sm:py-6 grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-center gap-5"
             >
               {/* LEFT SIDE: Live Asia/Karachi Clock + Countdown + Arabic/Islamic Hijri & Gregorian Dates */}
-              <div className="md:justify-self-start text-left space-y-2.5 min-w-0">
+              <div className="md:justify-self-start text-left space-y-3 min-w-0">
                 <KarachiClockDisplay
                   prayers={data.prayers}
                   language={language}
@@ -929,11 +929,11 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                   onDateRollover={onRefresh}
                 />
 
-                <div className="space-y-1 pt-2 border-t border-white/12">
-                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-sm text-[#DBEAFE]">
+                <div className="space-y-2 pt-3 border-t border-white/12">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-base text-[#DBEAFE]">
                     {displayedHijri?.monthAr && (
                       <span
-                        className="font-arabic text-base sm:text-lg text-[#93C5FD] leading-none"
+                        className="font-arabic text-lg sm:text-2xl text-[#93C5FD] leading-snug"
                         dir="rtl"
                         lang="ar"
                       >
@@ -945,14 +945,14 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                         {displayedHijri.monthAr && (
                           <span aria-hidden="true" className="text-[#93C5FD]/70">·</span>
                         )}
-                        <span className="font-display text-sm sm:text-base font-bold text-[#F7F5EE] tracking-wide">
+                        <span className="font-display text-base sm:text-lg font-bold text-[#F7F5EE] tracking-wide">
                           {displayedHijri.day} {displayedHijri.monthEn} {displayedHijri.year} AH
                         </span>
                       </>
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm text-[#BFDBFE]">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm sm:text-base text-[#BFDBFE]">
                     <span className={isUrdu ? 'font-urdu' : ''}>
                       {weekdayText}،{' '}
                       {isUrdu ? data.date.formattedGregorianUr : data.date.formattedGregorianEn}
@@ -961,7 +961,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                       aria-label={isUrdu ? 'ہجری تاریخ کے لیے ملک منتخب کریں' : 'Select country for Hijri date'}
                       value={visitorCountry}
                       onChange={(e) => setVisitorCountry(e.target.value as SupportedCountryCode)}
-                      className="rounded-lg bg-white/10 border border-white/20 px-2 py-0.5 text-[11px] font-medium text-[#DBEAFE] focus:outline-none focus:ring-1 focus:ring-[#93C5FD] cursor-pointer"
+                      className="min-h-[36px] rounded-xl bg-white/10 border border-white/20 px-3 py-1 text-xs sm:text-sm font-medium text-[#DBEAFE] focus:outline-none focus:ring-1 focus:ring-[#93C5FD] cursor-pointer"
                     >
                       {SUPPORTED_COUNTRIES.map((c) => (
                         <option key={c.code} value={c.code} className="bg-[#0B1F45] text-white">
@@ -974,10 +974,10 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
               </div>
 
               {/* CENTER: Prominent Mosque Crest Aligned Beneath Header Brand */}
-              <div className="hidden md:flex md:justify-self-center flex-col items-center justify-center text-center gap-0.5 px-3">
-                <MosqueEmblem className="w-14 h-14 sm:w-[60px] sm:h-[60px] shrink-0 drop-shadow-[0_4px_14px_rgba(96,165,250,0.4)]" />
+              <div className="hidden md:flex md:justify-self-center flex-col items-center justify-center text-center gap-1 px-4">
+                <MosqueEmblem className="w-[74px] h-[74px] lg:w-[88px] lg:h-[88px] shrink-0 drop-shadow-[0_4px_16px_rgba(96,165,250,0.45)]" />
                 <span
-                  className="font-calligraphy text-[11.5px] sm:text-xs text-[#93C5FD] leading-none"
+                  className="font-calligraphy text-sm lg:text-base text-[#93C5FD] leading-snug"
                   dir="rtl"
                   lang="ar"
                 >
@@ -988,22 +988,19 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
               {/* RIGHT: Active Period & Hijri Status + Quick Utility Strip */}
               <div
                 dir={isUrdu ? 'rtl' : 'ltr'}
-                className="md:justify-self-end flex flex-col items-start md:items-end justify-center gap-2 text-start md:text-end min-w-0"
+                className="md:justify-self-end flex flex-col items-start md:items-end justify-center gap-3 text-start md:text-end min-w-0"
               >
                 {qazaEnabled && (
                   <div
-                    className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl liquid-glass-control text-xs font-medium text-[#E2ECFF] ${
+                    className={`px-3.5 py-2 rounded-xl liquid-glass-control text-sm font-medium text-[#E2ECFF] ${
                       isUrdu ? 'font-urdu' : ''
                     }`}
                   >
-                    <span className="w-2 h-2 rounded-full bg-[#93C5FD] shrink-0" aria-hidden="true" />
-                    <span>
-                      {activePrayer
-                        ? `${t.activePeriodPrefix}: ${
-                            isUrdu ? activePrayer.nameUr : activePrayer.nameEn
-                          }`
-                        : t.noActivePeriod}
-                    </span>
+                    {activePrayer
+                      ? `${t.activePeriodPrefix}: ${
+                          isUrdu ? activePrayer.nameUr : activePrayer.nameEn
+                        }`
+                      : t.noActivePeriod}
                   </div>
                 )}
 
@@ -1011,7 +1008,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                   (displayedHijri.manualOverrideEnabled ||
                     displayedHijri.adjustmentDays !== 0 ||
                     displayedHijri.scheduledChangeActive) && (
-                    <span className={`text-xs text-[#93C5FD] ${isUrdu ? 'font-urdu' : ''}`}>
+                    <span className={`text-sm text-[#93C5FD] ${isUrdu ? 'font-urdu' : ''}`}>
                       {displayedHijri.scheduledChangeActive
                         ? isUrdu
                           ? 'طے شدہ تبدیلی فعال'
@@ -1022,27 +1019,27 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                     </span>
                   )}
 
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-2">
                   {onNavigate && (
                     <button
                       type="button"
                       onClick={() => onNavigate('display')}
-                      className={`min-h-[34px] px-3 rounded-xl liquid-glass-control hover:bg-white/16 text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                      className={`min-h-[42px] px-4 rounded-xl liquid-glass-control hover:bg-white/16 text-sm font-semibold text-white inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                         isUrdu ? 'font-urdu' : ''
                       }`}
                     >
-                      <Tv className="w-3.5 h-3.5 text-[#93C5FD]" />
+                      <Tv className="w-4 h-4 text-[#93C5FD]" />
                       <span>{isUrdu ? 'ٹی وی ڈسپلے' : 'TV Mode'}</span>
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={() => setShowScheduleModal(true)}
-                    className={`min-h-[34px] px-3 rounded-xl liquid-glass-control hover:bg-white/16 text-xs font-semibold text-[#DBEAFE] inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    className={`min-h-[42px] px-4 rounded-xl liquid-glass-control hover:bg-white/16 text-sm font-semibold text-[#DBEAFE] inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       isUrdu ? 'font-urdu' : ''
                     }`}
                   >
-                    <CalendarDays className="w-3.5 h-3.5 text-[#93C5FD]" />
+                    <CalendarDays className="w-4 h-4 text-[#93C5FD]" />
                     <span>{t.navSchedule}</span>
                   </button>
                 </div>
@@ -1050,9 +1047,9 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
             </section>
 
             {/* TIMETABLE SECTION ANCHOR */}
-            <div id="section-timings" className="scroll-mt-[82px] space-y-5">
+            <div id="section-timings" className="scroll-mt-[106px] sm:scroll-mt-[120px] space-y-6">
               {/* MOBILE LAYOUT (< lg): Featured Full-Width Arch + 2x2 Symmetrical Arch Grid */}
-              <section aria-label="Mobile prayer timetable" className="lg:hidden space-y-3.5">
+              <section aria-label="Mobile prayer timetable" className="lg:hidden space-y-4">
                 {featuredMobilePrayer &&
                   (() => {
                     const prayer = featuredMobilePrayer;
@@ -1080,9 +1077,9 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                               : 'border-[#93C5FD]/55 shadow-lg'
                         }
                         topContent={
-                          <div className="text-center space-y-1">
+                          <div className="text-center space-y-1.5">
                             <div
-                              className={`font-arabic text-2xl font-bold ${
+                              className={`font-arabic text-3xl font-bold leading-snug ${
                                 prayer.key === 'asr'
                                   ? 'text-[#F0C97D]'
                                   : prayer.key === 'maghrib'
@@ -1097,10 +1094,10 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                               {prayer.nameAr}
                             </div>
                             <h2
-                              className={`text-white leading-tight ${
+                              className={`text-white leading-snug ${
                                 isUrdu
-                                  ? 'font-urdu text-2xl font-bold'
-                                  : 'font-display text-3xl font-bold tracking-wide'
+                                  ? 'font-urdu text-3xl font-bold'
+                                  : 'font-display text-[2.25rem] font-bold tracking-wide'
                               }`}
                             >
                               {isUrdu ? prayer.nameUr : prayer.nameEn}
@@ -1108,8 +1105,8 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                             <div
                               className={`flex items-center justify-center gap-2 flex-wrap font-semibold ${
                                 isUrdu
-                                  ? 'font-urdu text-xs'
-                                  : 'text-[11px] tracking-[0.14em] uppercase'
+                                  ? 'font-urdu text-sm'
+                                  : 'text-xs tracking-[0.14em] uppercase'
                               }`}
                             >
                               <span className="text-[#93C5FD]">
@@ -1132,14 +1129,14 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                                   <div
                                     className={`font-semibold text-[#CBD5E1] ${
                                       isUrdu
-                                        ? 'font-urdu text-[11px]'
-                                        : 'text-[10px] tracking-wider uppercase'
+                                        ? 'font-urdu text-xs'
+                                        : 'text-xs tracking-wider uppercase'
                                     }`}
                                   >
                                     {t.jamaatTimeCap}
                                   </div>
                                   <div
-                                    className="font-mono-tabular text-base sm:text-lg font-bold text-white mt-1 whitespace-nowrap"
+                                    className="font-mono-tabular text-lg sm:text-xl font-bold text-white mt-1 whitespace-nowrap"
                                     dir="ltr"
                                   >
                                     {prayer.time12}
@@ -1150,14 +1147,14 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                                   <div
                                     className={`font-semibold text-[#CBD5E1] ${
                                       isUrdu
-                                        ? 'font-urdu text-[11px]'
-                                        : 'text-[10px] tracking-wider uppercase'
+                                        ? 'font-urdu text-xs'
+                                        : 'text-xs tracking-wider uppercase'
                                     }`}
                                   >
                                     {t.prayerEndsCap}
                                   </div>
                                   <div
-                                    className={`font-mono-tabular text-base sm:text-lg font-bold mt-1 whitespace-nowrap ${
+                                    className={`font-mono-tabular text-lg sm:text-xl font-bold mt-1 whitespace-nowrap ${
                                       endingStatus.isEndingSoon ? 'text-amber-300' : 'text-[#93C5FD]'
                                     }`}
                                     dir="ltr"
@@ -1170,14 +1167,14 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                                   <div
                                     className={`font-semibold text-[#CBD5E1] ${
                                       isUrdu
-                                        ? 'font-urdu text-[11px]'
-                                        : 'text-[10px] tracking-wider uppercase'
+                                        ? 'font-urdu text-xs'
+                                        : 'text-xs tracking-wider uppercase'
                                     }`}
                                   >
                                     {t.qazaStartsCap}
                                   </div>
                                   <div
-                                    className={`font-mono-tabular text-base sm:text-lg font-bold mt-1 whitespace-nowrap ${
+                                    className={`font-mono-tabular text-lg sm:text-xl font-bold mt-1 whitespace-nowrap ${
                                       endingStatus.isEndingSoon ? 'text-amber-300' : 'text-white'
                                     }`}
                                     dir="ltr"
@@ -1187,8 +1184,8 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                                 </div>
                               </div>
 
-                              <div className="flex items-center justify-between gap-2 pt-1">
-                                <span className={`text-[11px] text-[#CBD5E1] ${isUrdu ? 'font-urdu' : ''}`}>
+                              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                <span className={`text-xs text-[#CBD5E1] ${isUrdu ? 'font-urdu' : ''}`}>
                                   {isUrdu ? prayer.sourceLabelUr : prayer.sourceLabelEn}
                                   {prayer.isEndOverridden && (
                                     <span className="text-[#93C5FD]">
@@ -1202,7 +1199,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                                   type="button"
                                   onClick={() => toggleActivePrayerDetails(prayer.key)}
                                   aria-expanded={isExpanded}
-                                  className={`min-h-[44px] px-3 inline-flex items-center gap-1.5 rounded-xl border border-[#60A5FA]/35 bg-[#071A3D]/60 text-xs font-semibold text-[#93C5FD] hover:border-[#DBEAFE] transition-colors cursor-pointer ${
+                                  className={`min-h-[44px] px-3.5 inline-flex items-center gap-1.5 rounded-xl border border-[#60A5FA]/35 bg-[#071A3D]/60 text-xs sm:text-sm font-semibold text-[#93C5FD] hover:border-[#DBEAFE] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                                     isUrdu ? 'font-urdu' : ''
                                   }`}
                                 >
@@ -1217,7 +1214,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
 
                               {isExpanded && (
                                 <div
-                                  className={`rounded-xl bg-[#071A3D]/75 border border-[#60A5FA]/25 px-3.5 py-3 text-xs text-start space-y-1.5 text-[#DBEAFE] ${
+                                  className={`rounded-xl bg-[#071A3D]/75 border border-[#60A5FA]/25 px-3.5 py-3 text-xs sm:text-sm text-start space-y-1.5 text-[#DBEAFE] ${
                                     isUrdu ? 'font-urdu' : ''
                                   }`}
                                 >
@@ -1238,7 +1235,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                                     {isUrdu ? prayer.endRuleLabelUr : prayer.endRuleLabelEn}
                                   </div>
                                   {endNote && (
-                                    <p className="text-[11px] text-[#CBD5E1] leading-relaxed pt-0.5">
+                                    <p className="text-xs text-[#CBD5E1] leading-relaxed pt-0.5">
                                       {endNote}
                                     </p>
                                   )}
@@ -1246,18 +1243,18 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                               )}
                             </div>
                           ) : (
-                            <div className="text-center space-y-1">
-                              <div className={`text-xs uppercase tracking-[0.14em] text-[#CBD5E1] ${isUrdu ? 'font-urdu normal-case tracking-normal' : ''}`}>
+                            <div className="text-center space-y-1.5">
+                              <div className={`text-xs sm:text-sm uppercase tracking-[0.14em] text-[#CBD5E1] ${isUrdu ? 'font-urdu normal-case tracking-normal' : ''}`}>
                                 {t.jamaatTime}
                               </div>
                               <div
-                                className="font-mono-tabular text-3xl font-bold text-white whitespace-nowrap"
+                                className="font-mono-tabular text-[2.45rem] font-bold text-white whitespace-nowrap leading-tight"
                                 dir="ltr"
                               >
                                 {prayer.time12}
                               </div>
                               <div
-                                className={`text-[11px] text-[#CBD5E1]/90 ${isUrdu ? 'font-urdu' : ''}`}
+                                className={`text-xs sm:text-sm text-[#CBD5E1]/90 leading-snug ${isUrdu ? 'font-urdu' : ''}`}
                               >
                                 {prayer.key === 'zuhr'
                                   ? isUrdu
@@ -1275,7 +1272,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                   })()}
 
                 {/* Symmetrical 2x2 Arch Grid for the 4 inactive prayers (Qaza completely hidden) */}
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3.5">
                   {remainingMobilePrayers.map((prayer) => {
                     const isNext =
                       countdown?.nextPrayer?.key === prayer.key && !countdown.isTomorrow;
@@ -1292,9 +1289,9 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                             : 'border-white/25'
                         }
                         topContent={
-                          <div className="space-y-0.5">
+                          <div className="space-y-1">
                             <div
-                              className={`font-arabic text-lg font-bold ${
+                              className={`font-arabic text-2xl font-bold leading-snug ${
                                 prayer.key === 'asr'
                                   ? 'text-[#F0C97D]'
                                   : prayer.key === 'maghrib'
@@ -1309,19 +1306,19 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                               {prayer.nameAr}
                             </div>
                             <div
-                              className={`text-white leading-tight ${
+                              className={`text-white leading-snug ${
                                 isUrdu
-                                  ? 'font-urdu text-xl font-bold'
-                                  : 'font-display text-2xl font-bold'
+                                  ? 'font-urdu text-2xl font-bold'
+                                  : 'font-display text-[1.65rem] font-bold'
                               }`}
                             >
                               {isUrdu ? prayer.nameUr : prayer.nameEn}
                             </div>
                             <div
-                              className={`min-h-[14px] font-semibold text-[#93C5FD] ${
+                              className={`min-h-[16px] font-semibold text-[#93C5FD] ${
                                 isUrdu
-                                  ? 'font-urdu text-[11px]'
-                                  : 'text-[10px] tracking-wider uppercase'
+                                  ? 'font-urdu text-xs'
+                                  : 'text-xs tracking-wider uppercase'
                               }`}
                             >
                               {isNext ? t.upcomingNextCap : ''}
@@ -1329,16 +1326,16 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                           </div>
                         }
                         bottomContent={
-                          <div className="space-y-0.5">
+                          <div className="space-y-1">
                             <div
-                              className={`text-[10px] uppercase tracking-[0.14em] text-[#CBD5E1] ${
-                                isUrdu ? 'font-urdu normal-case tracking-normal text-[11px]' : ''
+                              className={`text-xs uppercase tracking-[0.12em] text-[#CBD5E1] ${
+                                isUrdu ? 'font-urdu normal-case tracking-normal text-xs' : ''
                               }`}
                             >
                               {t.jamaatTime}
                             </div>
                             <div
-                              className="font-mono-tabular text-xl font-bold text-white whitespace-nowrap"
+                              className="font-mono-tabular text-2xl sm:text-[1.7rem] font-bold text-white whitespace-nowrap leading-tight"
                               dir="ltr"
                             >
                               {prayer.time12}
@@ -1347,18 +1344,18 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                             prayer.sunsetTime12 &&
                             prayer.status !== 'manual' ? (
                               <div
-                                className={`text-[10px] text-[#CBD5E1]/90 tabular-nums whitespace-nowrap ${
+                                className={`text-xs text-[#CBD5E1]/90 tabular-nums leading-snug ${
                                   isUrdu ? 'font-urdu' : ''
                                 }`}
                               >
                                 {t.sunsetLabel}:{' '}
-                                <span className="font-mono-tabular" dir="ltr">
+                                <span className="font-mono-tabular whitespace-nowrap" dir="ltr">
                                   {prayer.sunsetTime12}
                                 </span>
                               </div>
                             ) : prayer.effectiveFrom && !prayer.isOverridden ? (
                               <div
-                                className={`text-[10px] text-[#CBD5E1]/85 whitespace-nowrap ${
+                                className={`text-xs text-[#CBD5E1]/85 leading-snug ${
                                   isUrdu ? 'font-urdu' : ''
                                 }`}
                               >
@@ -1370,7 +1367,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                               </div>
                             ) : (
                               <div
-                                className={`text-[10px] text-[#CBD5E1]/85 whitespace-nowrap ${
+                                className={`text-xs text-[#CBD5E1]/85 leading-snug ${
                                   isUrdu ? 'font-urdu' : ''
                                 }`}
                               >
@@ -1390,8 +1387,8 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
               </section>
 
               {/* DESKTOP LAYOUT (>= lg): Exact 5-Arch Horizontal Row + Active Prayer Qaza Bar */}
-              <section aria-label="Desktop prayer timetable" className="hidden lg:block space-y-4">
-                <div className="grid grid-cols-5 gap-3.5">
+              <section aria-label="Desktop prayer timetable" className="hidden lg:block space-y-5">
+                <div className="grid grid-cols-5 gap-4 xl:gap-5">
                   {data.prayers.map((prayer) => {
                     const isActive = qazaEnabled && activePrayer?.key === prayer.key;
                     const isNext =
@@ -1414,9 +1411,9 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                                 : 'border-white/25'
                         }
                         topContent={
-                          <div className="space-y-1">
+                          <div className="space-y-1.5">
                             <div
-                              className={`font-arabic text-2xl font-bold ${
+                              className={`font-arabic text-[1.9rem] xl:text-[2.15rem] font-bold leading-snug ${
                                 prayer.key === 'asr'
                                   ? 'text-[#F0C97D]'
                                   : prayer.key === 'maghrib'
@@ -1431,19 +1428,19 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                               {prayer.nameAr}
                             </div>
                             <div
-                              className={`text-white leading-tight ${
+                              className={`text-white leading-snug ${
                                 isUrdu
-                                  ? 'font-urdu text-2xl font-bold'
-                                  : 'font-display text-3xl font-bold tracking-wide'
+                                  ? 'font-urdu text-[1.85rem] xl:text-[2rem] font-bold'
+                                  : 'font-display text-[2rem] xl:text-[2.3rem] font-bold tracking-wide'
                               }`}
                             >
                               {isUrdu ? prayer.nameUr : prayer.nameEn}
                             </div>
                             <div
-                              className={`min-h-[16px] font-semibold ${
+                              className={`min-h-[18px] font-semibold ${
                                 isUrdu
-                                  ? 'font-urdu text-xs'
-                                  : 'text-[10px] tracking-[0.12em] uppercase'
+                                  ? 'font-urdu text-sm'
+                                  : 'text-xs tracking-[0.12em] uppercase'
                               }`}
                             >
                               {isActive ? (
@@ -1457,22 +1454,22 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                           </div>
                         }
                         bottomContent={
-                          <div className="space-y-1">
+                          <div className="space-y-1.5">
                             <div
-                              className={`text-[11px] uppercase tracking-[0.14em] text-[#CBD5E1] ${
-                                isUrdu ? 'font-urdu normal-case tracking-normal text-xs' : ''
+                              className={`text-xs sm:text-[13px] uppercase tracking-[0.14em] text-[#CBD5E1] ${
+                                isUrdu ? 'font-urdu normal-case tracking-normal text-sm' : ''
                               }`}
                             >
                               {t.jamaatTime}
                             </div>
                             <div
-                              className="font-mono-tabular text-2xl xl:text-[1.7rem] font-bold text-white whitespace-nowrap"
+                              className="font-mono-tabular text-[1.85rem] xl:text-[2.25rem] font-bold text-white whitespace-nowrap leading-tight"
                               dir="ltr"
                             >
                               {prayer.time12}
                             </div>
                             <div
-                              className={`text-[11px] text-[#CBD5E1]/90 whitespace-nowrap ${
+                              className={`text-xs sm:text-[13px] text-[#CBD5E1]/90 leading-snug ${
                                 isUrdu ? 'font-urdu' : ''
                               }`}
                             >
@@ -1481,7 +1478,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                               prayer.status !== 'manual' ? (
                                 <>
                                   {t.sunsetLabel}:{' '}
-                                  <span className="font-mono-tabular" dir="ltr">
+                                  <span className="font-mono-tabular whitespace-nowrap" dir="ltr">
                                     {prayer.sunsetTime12}
                                   </span>
                                 </>
@@ -1522,22 +1519,22 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                         {activePrayer.key === 'zuhr' && <SunSpotLayer variant="card" tone="zuhr" />}
 
                         <div
-                          className={`prayer-frosted-box rounded-[20px] px-5 py-3.5 ${
+                          className={`prayer-frosted-box rounded-[20px] px-6 py-4 ${
                             endingStatus.isEndingSoon ? 'ring-1 ring-amber-400/45' : ''
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-6">
-                            <div className="space-y-0.5">
-                              <div className="flex items-center gap-2.5 flex-wrap">
+                          <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
+                            <div className="space-y-1 min-w-0">
+                              <div className="flex items-center gap-3 flex-wrap">
                                 <span
                                   className={`font-bold text-white ${
-                                    isUrdu ? 'font-urdu text-lg' : 'font-display text-2xl'
+                                    isUrdu ? 'font-urdu text-xl sm:text-2xl' : 'font-display text-2xl sm:text-3xl'
                                   }`}
                                 >
                                   {isUrdu ? activePrayer.nameUr : activePrayer.nameEn}
                                 </span>
                                 <span
-                                  className={`font-arabic text-lg font-bold ${
+                                  className={`font-arabic text-xl sm:text-2xl font-bold leading-snug ${
                                     activePrayer.key === 'asr'
                                       ? 'text-[#F0C97D]'
                                       : activePrayer.key === 'maghrib'
@@ -1553,14 +1550,14 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                                 </span>
                                 <span
                                   className={`font-semibold text-[#93C5FD] ${
-                                    isUrdu ? 'font-urdu text-xs' : 'text-xs tracking-wider uppercase'
+                                    isUrdu ? 'font-urdu text-sm' : 'text-xs sm:text-sm tracking-wider uppercase'
                                   }`}
                                 >
                                   · {t.activeNow}
                                 </span>
                                 {endingStatus.isEndingSoon && (
                                   <span
-                                    className={`text-xs font-semibold text-amber-300 ${
+                                    className={`text-sm font-semibold text-amber-300 ${
                                       isUrdu ? 'font-urdu' : ''
                                     }`}
                                   >
@@ -1569,24 +1566,24 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                                   </span>
                                 )}
                               </div>
-                              <div className={`text-xs text-[#CBD5E1] ${isUrdu ? 'font-urdu' : ''}`}>
+                              <div className={`text-sm text-[#CBD5E1] ${isUrdu ? 'font-urdu' : ''}`}>
                                 {isUrdu ? activePrayer.endRuleLabelUr : activePrayer.endRuleLabelEn}
                               </div>
                             </div>
 
-                            <div className="flex items-center gap-8">
+                            <div className="flex flex-wrap items-center gap-6 sm:gap-8">
                               <div className="text-center">
                                 <div
                                   className={`font-semibold text-[#CBD5E1] ${
                                     isUrdu
-                                      ? 'font-urdu text-[11px]'
-                                      : 'text-[10px] tracking-wider uppercase'
+                                      ? 'font-urdu text-xs'
+                                      : 'text-xs tracking-wider uppercase'
                                   }`}
                                 >
                                   {t.jamaatTimeCap}
                                 </div>
                                 <div
-                                  className="font-mono-tabular text-lg font-semibold text-white"
+                                  className="font-mono-tabular text-xl sm:text-2xl font-semibold text-white whitespace-nowrap"
                                   dir="ltr"
                                 >
                                   {activePrayer.time12}
@@ -1596,14 +1593,14 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                                 <div
                                   className={`font-semibold text-[#CBD5E1] ${
                                     isUrdu
-                                      ? 'font-urdu text-[11px]'
-                                      : 'text-[10px] tracking-wider uppercase'
+                                      ? 'font-urdu text-xs'
+                                      : 'text-xs tracking-wider uppercase'
                                   }`}
                                 >
                                   {t.prayerEndsCap}
                                 </div>
                                 <div
-                                  className={`font-mono-tabular text-lg font-semibold ${
+                                  className={`font-mono-tabular text-xl sm:text-2xl font-semibold whitespace-nowrap ${
                                     endingStatus.isEndingSoon ? 'text-amber-300' : 'text-[#93C5FD]'
                                   }`}
                                   dir="ltr"
@@ -1615,14 +1612,14 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                                 <div
                                   className={`font-semibold text-[#CBD5E1] ${
                                     isUrdu
-                                      ? 'font-urdu text-[11px]'
-                                      : 'text-[10px] tracking-wider uppercase'
+                                      ? 'font-urdu text-xs'
+                                      : 'text-xs tracking-wider uppercase'
                                   }`}
                                 >
                                   {t.qazaStartsCap}
                                 </div>
                                 <div
-                                  className={`font-mono-tabular text-lg font-semibold ${
+                                  className={`font-mono-tabular text-xl sm:text-2xl font-semibold whitespace-nowrap ${
                                     endingStatus.isEndingSoon ? 'text-amber-300' : 'text-white'
                                   }`}
                                   dir="ltr"
@@ -1635,7 +1632,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                                 type="button"
                                 onClick={() => toggleActivePrayerDetails(activePrayer.key)}
                                 aria-expanded={isExpanded}
-                                className={`min-h-[42px] px-3.5 inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 text-xs font-semibold text-[#DBEAFE] hover:bg-white/18 hover:border-[#93C5FD] transition-colors cursor-pointer ${
+                                className={`min-h-[44px] px-4 inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 text-sm font-semibold text-[#DBEAFE] hover:bg-white/18 hover:border-[#93C5FD] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                                   isUrdu ? 'font-urdu' : ''
                                 }`}
                               >
@@ -1668,7 +1665,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                                   : activePrayer.endSourceLabelEn}
                               </span>
                               {endNote && (
-                                <p className="w-full text-[11px] text-[#CBD5E1]">{endNote}</p>
+                                <p className="w-full text-xs text-[#CBD5E1]">{endNote}</p>
                               )}
                             </div>
                           )}
@@ -1683,27 +1680,27 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
             <section
               id="section-jumuah"
               aria-label="Sunrise, Annual Schedule, and Jumu'ah Friday Prayer"
-              className="scroll-mt-[82px] space-y-4"
+              className="scroll-mt-[106px] sm:scroll-mt-[120px] space-y-5"
             >
               {/* Compact Sunrise & Annual Schedule Utility Strip */}
-              <div className="prayer-card-atm prayer-card-atm--sunrise rounded-[28px] border border-[#F5D3A2]/35 px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-start">
-                <div className="space-y-0.5">
-                  <div className={`text-xs text-[#F5D3A2] ${isUrdu ? 'font-urdu' : ''}`}>
+              <div className="prayer-card-atm prayer-card-atm--sunrise rounded-[28px] border border-[#F5D3A2]/35 px-5 sm:px-7 py-5 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-start">
+                <div className="space-y-1">
+                  <div className={`text-sm text-[#F5D3A2] font-medium ${isUrdu ? 'font-urdu' : ''}`}>
                     {t.sunriseTulu}
                   </div>
-                  <div className="font-mono-tabular text-xl font-semibold text-white" dir="ltr">
+                  <div className="font-mono-tabular text-2xl sm:text-3xl font-bold text-white whitespace-nowrap" dir="ltr">
                     {sunriseDisplay}
                   </div>
                 </div>
 
-                <div className={`text-xs text-[#E2ECFF] ${isUrdu ? 'font-urdu' : ''}`}>
+                <div className={`text-sm sm:text-base text-[#E2ECFF] max-w-md ${isUrdu ? 'font-urdu' : ''}`}>
                   {t.zuhrNotice}
                 </div>
 
                 <button
                   type="button"
                   onClick={() => setShowScheduleModal(true)}
-                  className={`min-h-[44px] px-4 inline-flex items-center gap-2 rounded-xl border border-[#93C5FD]/45 bg-[#103A8C]/85 text-xs font-semibold text-white hover:bg-[#1746B5] transition-colors cursor-pointer shrink-0 ${
+                  className={`min-h-[46px] px-5 inline-flex items-center gap-2 rounded-xl border border-[#93C5FD]/45 bg-[#103A8C]/85 text-sm font-semibold text-white hover:bg-[#1746B5] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     isUrdu ? 'font-urdu' : ''
                   }`}
                 >
@@ -1714,22 +1711,22 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
               </div>
 
               {/* Dedicated Structured Friday / Jumu'ah Prayer Panel */}
-              <div className="prayer-card-atm prayer-card-atm--jumuah rounded-[28px] border border-[#F3D9A4]/50 p-5 sm:p-6 space-y-4">
+              <div className="prayer-card-atm prayer-card-atm--jumuah rounded-[28px] border border-[#F3D9A4]/50 p-6 sm:p-8 space-y-5">
                 <SunSpotLayer variant="card" tone="jumuah" />
-                <div className="flex flex-col items-center justify-center text-center gap-2 pb-3 border-b border-[#60A5FA]/20">
-                  <div className="flex flex-col items-center text-center">
+                <div className="flex flex-col items-center justify-center text-center gap-2 pb-4 border-b border-[#60A5FA]/20">
+                  <div className="flex flex-col items-center text-center gap-1">
                     <div
-                      className="font-calligraphy text-lg sm:text-xl text-[#93C5FD] text-center"
+                      className="font-calligraphy text-xl sm:text-2xl text-[#93C5FD] text-center leading-snug"
                       dir="rtl"
                       lang="ar"
                     >
                       صلاة الجمعة المباركة
                     </div>
                     <h2
-                      className={`text-[#F7F5EE] font-bold text-center h-[36px] w-[192.3px] pt-0 ml-0 flex items-center justify-center ${
+                      className={`text-[#F7F5EE] font-bold text-center leading-snug ${
                         isUrdu
-                          ? 'font-urdu text-xl sm:text-2xl'
-                          : 'font-display text-2xl sm:text-3xl tracking-wide'
+                          ? 'font-urdu text-2xl sm:text-3xl'
+                          : 'font-display text-3xl sm:text-4xl tracking-wide'
                       }`}
                     >
                       {t.jumuahTitle}
@@ -1737,7 +1734,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                   </div>
                   {jumuahNoteText && (
                     <p
-                      className={`text-xs sm:text-sm text-[#BFDBFE] text-center ${
+                      className={`text-sm sm:text-base text-[#BFDBFE] text-center max-w-2xl ${
                         isUrdu ? 'font-urdu' : ''
                       }`}
                     >
@@ -1747,23 +1744,23 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                 </div>
 
                 {data.jumuah.configured ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     {/* Bayan Starts */}
-                    <div className="prayer-frosted-box rounded-xl px-4 py-3.5 text-center space-y-1">
+                    <div className="prayer-frosted-box rounded-2xl px-5 py-5 text-center space-y-1.5">
                       <div
-                        className={`text-xs text-[#E2ECFF] ${
-                          isUrdu ? 'font-urdu text-sm' : 'font-medium uppercase tracking-wider'
+                        className={`text-sm text-[#E2ECFF] ${
+                          isUrdu ? 'font-urdu text-base' : 'font-medium uppercase tracking-wider'
                         }`}
                       >
                         {t.bayanStartsLabel}
                       </div>
                       {isUrdu ? (
-                        <div className="font-urdu text-lg sm:text-xl font-bold text-[#F7F5EE]">
+                        <div className="font-urdu text-xl sm:text-2xl font-bold text-[#F7F5EE]">
                           {formatTime24ToUrduPhrase(data.jumuah.bayanTime24)}
                         </div>
                       ) : (
                         <div
-                          className="font-mono-tabular text-xl sm:text-2xl font-bold text-white whitespace-nowrap"
+                          className="font-mono-tabular text-2xl sm:text-3xl font-bold text-white whitespace-nowrap"
                           dir="ltr"
                         >
                           {data.jumuah.bayanTime12}
@@ -1772,21 +1769,21 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                     </div>
 
                     {/* Khutbah Starts */}
-                    <div className="prayer-frosted-box rounded-xl px-4 py-3.5 text-center space-y-1">
+                    <div className="prayer-frosted-box rounded-2xl px-5 py-5 text-center space-y-1.5">
                       <div
-                        className={`text-xs text-[#E2ECFF] ${
-                          isUrdu ? 'font-urdu text-sm' : 'font-medium uppercase tracking-wider'
+                        className={`text-sm text-[#E2ECFF] ${
+                          isUrdu ? 'font-urdu text-base' : 'font-medium uppercase tracking-wider'
                         }`}
                       >
                         {t.khutbahStartsLabel}
                       </div>
                       {isUrdu ? (
-                        <div className="font-urdu text-lg sm:text-xl font-bold text-[#F7F5EE]">
+                        <div className="font-urdu text-xl sm:text-2xl font-bold text-[#F7F5EE]">
                           {formatTime24ToUrduPhrase(data.jumuah.khutbahTime24)}
                         </div>
                       ) : (
                         <div
-                          className="font-mono-tabular text-xl sm:text-2xl font-bold text-white whitespace-nowrap"
+                          className="font-mono-tabular text-2xl sm:text-3xl font-bold text-white whitespace-nowrap"
                           dir="ltr"
                         >
                           {data.jumuah.khutbahTime12}
@@ -1795,21 +1792,21 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                     </div>
 
                     {/* Jumu'ah Prayer Jamaat */}
-                    <div className="prayer-frosted-box rounded-xl border-[#F3D9A4]/50 px-4 py-3.5 text-center space-y-1">
+                    <div className="prayer-frosted-box rounded-2xl border-[#F3D9A4]/50 px-5 py-5 text-center space-y-1.5">
                       <div
-                        className={`text-xs text-[#F3D9A4] ${
-                          isUrdu ? 'font-urdu text-sm' : 'font-semibold uppercase tracking-wider'
+                        className={`text-sm text-[#F3D9A4] ${
+                          isUrdu ? 'font-urdu text-base' : 'font-semibold uppercase tracking-wider'
                         }`}
                       >
                         {t.jumuahPrayerLabel}
                       </div>
                       {isUrdu ? (
-                        <div className="font-urdu text-lg sm:text-xl font-bold text-white">
+                        <div className="font-urdu text-xl sm:text-2xl font-bold text-white">
                           {formatTime24ToUrduPhrase(data.jumuah.time24)}
                         </div>
                       ) : (
                         <div
-                          className="font-mono-tabular text-xl sm:text-2xl font-bold text-white whitespace-nowrap"
+                          className="font-mono-tabular text-2xl sm:text-3xl font-bold text-white whitespace-nowrap"
                           dir="ltr"
                         >
                           {data.jumuah.time12}
@@ -1818,7 +1815,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                     </div>
                   </div>
                 ) : (
-                  <p className={`text-sm text-[#BFDBFE] ${isUrdu ? 'font-urdu' : ''}`}>
+                  <p className={`text-base text-[#BFDBFE] ${isUrdu ? 'font-urdu' : ''}`}>
                     {t.jumuahNotSet}
                   </p>
                 )}
@@ -1842,7 +1839,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
             {/* EID PRAYER (when active) & MOSQUE ANNOUNCEMENTS + OPT-IN ALERTS */}
             <div
               id="section-notices"
-              className="scroll-mt-[82px] grid grid-cols-1 lg:grid-cols-12 gap-5 items-start"
+              className="scroll-mt-[106px] sm:scroll-mt-[120px] grid grid-cols-1 lg:grid-cols-12 gap-5 items-start"
             >
               {data.eid.isActive && (
                 <section
@@ -1891,15 +1888,15 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                   data.eid.isActive ? 'lg:col-span-7' : 'lg:col-span-12'
                 } rounded-[28px] liquid-glass-surface border overflow-hidden`}
               >
-                <div className="px-5 py-4 border-b border-[#60A5FA]/20 flex items-center justify-between gap-3">
+                <div className="px-6 py-5 border-b border-[#60A5FA]/20 flex flex-wrap items-center justify-between gap-3">
                   <h2
                     className={`font-bold text-[#F7F5EE] ${
-                      isUrdu ? 'font-urdu text-lg sm:text-xl' : 'font-display text-2xl'
+                      isUrdu ? 'font-urdu text-xl sm:text-2xl' : 'font-display text-2xl sm:text-3xl'
                     }`}
                   >
                     {t.announcementsTitle}
                   </h2>
-                  <span className="font-arabic text-base text-[#93C5FD]" dir="rtl" lang="ar">
+                  <span className="font-arabic text-lg sm:text-xl text-[#93C5FD]" dir="rtl" lang="ar">
                     إعلانات المسجد
                   </span>
                 </div>
@@ -1932,7 +1929,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                         <div className="flex items-start justify-between gap-3">
                           <h3
                             className={`font-semibold text-[#F7F5EE] ${
-                              isUrdu ? 'font-urdu text-base sm:text-lg' : 'font-display text-xl'
+                              isUrdu ? 'font-urdu text-lg sm:text-xl' : 'font-display text-xl sm:text-2xl'
                             }`}
                           >
                             {isUrdu && item.title_ur ? item.title_ur : item.title_en}
@@ -1957,14 +1954,14 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                                 })
                               }
                               aria-label="Share announcement card"
-                              className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-[#DBEAFE] cursor-pointer shrink-0"
+                              className="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-[#DBEAFE] cursor-pointer shrink-0"
                             >
-                              <Share2 className="w-3.5 h-3.5" />
+                              <Share2 className="w-4 h-4" />
                             </button>
                           )}
                         </div>
                         <p
-                          className={`text-sm text-[#DBEAFE] leading-relaxed ${
+                          className={`text-sm sm:text-base text-[#DBEAFE] leading-relaxed ${
                             isUrdu ? 'font-urdu' : ''
                           }`}
                         >
@@ -2023,26 +2020,26 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
             {/* DIGNIFIED QURANIC QUOTATION ON TIMELY SALAH */}
             <section
               aria-label="Quranic reminder on appointed times of prayer"
-              className="rounded-[28px] liquid-glass-surface border px-5 sm:px-8 py-6 text-center space-y-3"
+              className="rounded-[28px] liquid-glass-surface border px-6 sm:px-10 py-8 text-center space-y-4"
             >
               <p
-                className="font-calligraphy text-2xl sm:text-3xl text-[#60A5FA] leading-relaxed"
+                className="font-calligraphy text-3xl sm:text-4xl text-[#93C5FD] leading-relaxed"
                 dir="rtl"
                 lang="ar"
               >
                 {t.quranQuoteAr}
               </p>
               <p
-                className={`max-w-2xl mx-auto text-[#F7F5EE]/90 ${
+                className={`max-w-3xl mx-auto text-[#F7F5EE]/95 ${
                   isUrdu
-                    ? 'font-urdu text-sm sm:text-base'
-                    : 'font-display italic text-lg sm:text-xl'
+                    ? 'font-urdu text-base sm:text-lg'
+                    : 'font-display italic text-xl sm:text-2xl'
                 }`}
               >
                 “{t.quranQuoteTrans}”
               </p>
               <div
-                className={`text-xs text-[#BFDBFE] tracking-wider ${
+                className={`text-sm text-[#BFDBFE] tracking-wider ${
                   isUrdu ? 'font-urdu' : 'uppercase'
                 }`}
               >
@@ -2055,19 +2052,19 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
 
       {/* CLEAN MOSQUE FOOTER */}
       <footer className="border-t border-white/18 atm-glass-panel">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-start">
-          <div className="flex items-center gap-2.5">
-            <MosqueEmblem className="w-10 h-10 shrink-0" />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-7 flex flex-col sm:flex-row items-center justify-between gap-5 text-center sm:text-start">
+          <div className="flex items-center gap-3">
+            <MosqueEmblem className="w-12 h-12 shrink-0" />
             <div>
-              <div className="flex items-baseline gap-1.5 flex-wrap justify-center sm:justify-start">
-                <span className="font-masjid text-xs font-bold tracking-[0.09em] text-[#F7F5EE]">
+              <div className="flex items-baseline gap-2 flex-wrap justify-center sm:justify-start">
+                <span className="font-masjid text-sm font-bold tracking-[0.09em] text-[#F7F5EE]">
                   MASJID-E-BILAL
                 </span>
-                <span className="font-calligraphy text-[13.5px] text-[#93C5FD]" dir="rtl" lang="ar">
+                <span className="font-calligraphy text-base text-[#93C5FD] leading-snug" dir="rtl" lang="ar">
                   مسجدِ بلال
                 </span>
               </div>
-              <p className={`text-xs text-[#BFDBFE] ${isUrdu ? 'font-urdu' : ''}`}>
+              <p className={`text-xs sm:text-sm text-[#BFDBFE] ${isUrdu ? 'font-urdu' : ''}`}>
                 {isUrdu
                   ? `${t.karachiLabel} · ${t.qazaPolicyCaption}`
                   : `${t.karachiLabel} · ${t.qazaPolicyCaption}`}
@@ -2076,7 +2073,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
           </div>
 
           <div
-            className={`flex flex-wrap items-center justify-center gap-4 text-xs text-[#DBEAFE] ${
+            className={`flex flex-wrap items-center justify-center gap-5 text-sm text-[#DBEAFE] ${
               isUrdu ? 'font-urdu' : ''
             }`}
           >

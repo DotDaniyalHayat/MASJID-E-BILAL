@@ -80,22 +80,22 @@ export const MonthlyCalendarModal: React.FC<MonthlyCalendarModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-5xl max-h-[90dvh] flex flex-col rounded-t-3xl sm:rounded-2xl ios-glass border border-[#93C5FD]/30 shadow-2xl overflow-hidden"
+        className="w-full sm:max-w-6xl max-h-[92dvh] flex flex-col rounded-t-3xl sm:rounded-2xl ios-glass border border-[#93C5FD]/30 shadow-2xl overflow-hidden"
         dir={isUrdu ? 'rtl' : 'ltr'}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 bg-[#103A8C]/80 border-b border-white/10">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 sm:px-6 py-4 bg-[#103A8C]/80 border-b border-white/10">
           <div className="flex items-center gap-2" dir="ltr">
             <button
               type="button"
               onClick={() => stepMonth(-1)}
               aria-label={isUrdu ? 'پچھلا مہینہ' : 'Previous month'}
-              className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+              className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer"
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="w-5 h-5" />
             </button>
             <h2
-              className={`text-base sm:text-lg font-bold text-white min-w-[140px] text-center ${
+              className={`text-lg sm:text-xl font-bold text-white min-w-[160px] text-center ${
                 isUrdu ? 'font-urdu' : 'font-display'
               }`}
             >
@@ -105,9 +105,9 @@ export const MonthlyCalendarModal: React.FC<MonthlyCalendarModalProps> = ({
               type="button"
               onClick={() => stepMonth(1)}
               aria-label={isUrdu ? 'اگلا مہینہ' : 'Next month'}
-              className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+              className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer"
             >
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="w-5 h-5" />
             </button>
           </div>
 
@@ -115,7 +115,7 @@ export const MonthlyCalendarModal: React.FC<MonthlyCalendarModalProps> = ({
             <button
               type="button"
               onClick={() => setShowAzan((v) => !v)}
-              className={`min-h-[36px] px-3 rounded-xl text-xs font-semibold cursor-pointer border ${
+              className={`min-h-[42px] px-3.5 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer border whitespace-nowrap ${
                 showAzan
                   ? 'bg-[#2563EB] text-white border-[#93C5FD]/50'
                   : 'bg-white/10 text-[#DBEAFE] border-white/15'
@@ -133,7 +133,7 @@ export const MonthlyCalendarModal: React.FC<MonthlyCalendarModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label={t.close}
-              className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+              className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -149,7 +149,7 @@ export const MonthlyCalendarModal: React.FC<MonthlyCalendarModalProps> = ({
           {error && <div className="py-10 text-center text-sm text-blue-200">{error}</div>}
           {!loading && !error && (
             <table
-              className={`w-full border-collapse text-xs sm:text-sm min-w-[680px] ${
+              className={`w-full border-collapse text-sm sm:text-base min-w-[740px] ${
                 isUrdu ? 'text-right' : 'text-left'
               }`}
             >

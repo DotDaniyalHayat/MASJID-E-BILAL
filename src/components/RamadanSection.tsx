@@ -67,27 +67,27 @@ export const RamadanSection: React.FC<RamadanSectionProps> = ({
   );
 
   return (
-    <main className="max-w-5xl mx-auto w-full px-3 sm:px-6 pb-16 space-y-5">
-      <div className="ios-glass rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+    <main className="max-w-7xl mx-auto w-full px-4 sm:px-6 pb-16 space-y-6">
+      <div className="ios-glass rounded-2xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-3.5">
           <button
             type="button"
             onClick={onBackHome}
-            className="min-h-[40px] px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs sm:text-sm font-medium flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[42px] px-4 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-sm font-medium flex items-center gap-2 cursor-pointer whitespace-nowrap"
           >
             <ArrowLeft className={`w-4 h-4 ${isUrdu ? 'rotate-180' : ''}`} />
             <span>{isUrdu ? 'واپس' : 'Home'}</span>
           </button>
           <div>
-            <h1 className={`text-lg sm:text-xl font-bold text-white ${isUrdu ? 'font-urdu' : 'font-display'}`}>
+            <h1 className={`text-xl sm:text-2xl font-bold text-white leading-snug ${isUrdu ? 'font-urdu' : 'font-display'}`}>
               {isUrdu ? `رمضان المبارک ${settings.year_hijri || ''} ھ` : `Ramadan ${settings.year_hijri || ''} AH`}
             </h1>
-            <p className="text-xs text-[#93C5FD]">
+            <p className="text-xs sm:text-sm text-[#93C5FD]">
               {isUrdu ? 'سحری، افطار، تراویح اور ختمِ قرآن کا مقامی نظام الاوقات' : 'Official Local Sehri, Iftar, Taraweeh & Khatam Schedule'}
             </p>
           </div>
         </div>
-        <div className="font-calligraphy text-xl text-[#93C5FD]" dir="rtl" lang="ar">
+        <div className="font-calligraphy text-2xl sm:text-3xl text-[#93C5FD] leading-snug" dir="rtl" lang="ar">
           رمضان المبارك
         </div>
       </div>

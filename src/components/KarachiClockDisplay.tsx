@@ -57,29 +57,29 @@ export const KarachiClockDisplay: React.FC<KarachiClockDisplayProps> = React.mem
 
     return (
       <div
-        className={`${alignRight ? 'sm:text-right' : 'text-left'} shrink-0 space-y-1`}
+        className={`${alignRight ? 'sm:text-right' : 'text-left'} min-w-0 space-y-2`}
         dir="ltr"
       >
-        <div className="font-mono-tabular text-3xl sm:text-[2.1rem] font-semibold tracking-tight text-white drop-shadow-[0_2px_10px_rgba(59,130,246,0.3)] leading-none">
+        <div className="font-mono-tabular text-[2rem] min-[420px]:text-[2.35rem] sm:text-[2.7rem] lg:text-[3rem] font-bold tracking-tight text-white drop-shadow-[0_2px_10px_rgba(59,130,246,0.3)] leading-tight whitespace-nowrap">
           {clock.formattedTime12}
         </div>
         {countdown.nextPrayer && (
           <div
-            className={`text-xs sm:text-sm text-slate-200 flex items-center ${
+            className={`text-sm sm:text-base text-slate-100 flex items-center ${
               alignRight ? 'sm:justify-end' : 'justify-start'
-            } gap-1.5 flex-wrap`}
+            } gap-x-2 gap-y-1 flex-wrap leading-normal`}
           >
             <span className={isUrdu ? 'font-urdu text-slate-200' : 'text-slate-200'}>
               {countdown.isTomorrow ? tomorrowFajrLabel : nextPrayerLabel}:
             </span>
             <span
-              className={`font-medium text-white ${
-                isUrdu ? 'font-urdu' : 'text-sm'
+              className={`font-semibold text-white ${
+                isUrdu ? 'font-urdu text-base' : 'text-base'
               }`}
             >
               {isUrdu ? countdown.nextPrayer.nameUr : countdown.nextPrayer.nameEn}
             </span>
-            <span className="font-mono-tabular text-[#93C5FD] font-semibold">
+            <span className="font-mono-tabular text-[#93C5FD] font-bold whitespace-nowrap">
               · {String(countdown.hours).padStart(2, '0')}:
               {String(countdown.minutes).padStart(2, '0')}:
               {String(countdown.seconds).padStart(2, '0')}

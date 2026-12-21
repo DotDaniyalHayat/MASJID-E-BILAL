@@ -28,20 +28,20 @@ const SIZE_STYLES: Record<
   }
 > = {
   tv: {
-    outer: 'rounded-[28px] 2xl:rounded-[32px] p-2 sm:p-2.5 2xl:p-3',
-    box: 'rounded-[20px] flex-1 min-h-0 px-3 sm:px-4 py-4 sm:py-5 flex flex-col items-center justify-center text-center gap-3 sm:gap-4',
+    outer: 'rounded-[30px] 2xl:rounded-[34px] p-2.5 sm:p-3 2xl:p-3.5',
+    box: 'rounded-[20px] flex-1 min-h-[240px] px-4 sm:px-5 py-6 sm:py-7 flex flex-col items-center justify-center text-center gap-4 sm:gap-5',
   },
   desktop: {
-    outer: 'rounded-[28px] p-2',
-    box: 'rounded-[20px] flex-1 min-h-[256px] px-3 py-5 flex flex-col items-center justify-center text-center gap-3.5',
+    outer: 'rounded-[30px] p-2.5',
+    box: 'rounded-[20px] flex-1 min-h-[304px] xl:min-h-[326px] px-4 py-7 flex flex-col items-center justify-center text-center gap-5',
   },
   'mobile-grid': {
     outer: 'rounded-[28px] p-2',
-    box: 'rounded-[20px] flex-1 min-h-[196px] px-2.5 py-3.5 flex flex-col items-center justify-center text-center gap-2.5',
+    box: 'rounded-[20px] flex-1 min-h-[228px] px-3 py-4 flex flex-col items-center justify-center text-center gap-3.5',
   },
   'mobile-featured': {
-    outer: 'rounded-[28px] p-2 sm:p-2.5',
-    box: 'rounded-[20px] flex-1 min-h-[220px] px-4 py-5 flex flex-col items-center justify-center text-center gap-3.5',
+    outer: 'rounded-[30px] p-2.5',
+    box: 'rounded-[20px] flex-1 min-h-[256px] px-5 py-6 flex flex-col items-center justify-center text-center gap-4',
   },
 };
 

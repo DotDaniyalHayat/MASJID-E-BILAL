@@ -347,8 +347,10 @@ export async function loginAdmin(params: {
         typeof json.error === 'string' && json.error
           ? json.error
           : `Authentication failed (Status ${res.status})`;
+      const logLevel: LoginDiagnosticEntry['level'] =
+        res.status >= 400 && res.status < 500 ? 'warn' : 'error';
       onLog?.(
-        createDiagnosticEntry('error', 'AUTH_REJECTED', serverErr, {
+        createDiagnosticEntry(logLevel, 'AUTH_REJECTED', serverErr, {
           status: res.status,
           durationMs,
         }),
@@ -454,7 +456,9 @@ export async function setupInitialAdmin(params: {
         typeof json.error === 'string' && json.error
           ? json.error
           : `Setup failed (Status ${res.status})`;
-      onLog?.(createDiagnosticEntry('error', 'SETUP_REJECTED', serverErr, { status: res.status }));
+      const logLevel: LoginDiagnosticEntry['level'] =
+        res.status >= 400 && res.status < 500 ? 'warn' : 'error';
+      onLog?.(createDiagnosticEntry(logLevel, 'SETUP_REJECTED', serverErr, { status: res.status }));
       return { ok: false, status: res.status, error: serverErr };
     }
 
