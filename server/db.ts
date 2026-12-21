@@ -1323,6 +1323,77 @@ export async function syncEnvAdminAccount(db: DbClient): Promise<void> {
   }
 }
 
+export function buildPostgresPoolConfig(rawUrl: string): {
+  connectionString: string;
+  ssl?: boolean | { rejectUnauthorized: boolean };
+} {
+  let connectionString = rawUrl;
+  let ssl: boolean | { rejectUnauthorized: boolean } | undefined = {
+    rejectUnauthorized: true,
+  };
+
+  try {
+    const parsed = new URL(rawUrl);
+
+    const sslModeKeys: string[] = [];
+    let sslMode: string | undefined;
+    let useLibpqCompat = false;
+
+    for (const [key, value] of parsed.searchParams.entries()) {
+      const lowerKey = key.toLowerCase();
+      if (lowerKey === 'sslmode') {
+        sslModeKeys.push(key);
+        sslMode = value.trim().toLowerCase();
+      } else if (lowerKey === 'uselibpqcompat' && value.trim().toLowerCase() === 'true') {
+        useLibpqCompat = true;
+      }
+    }
+
+    const hostname = parsed.hostname.toLowerCase().replace(/^\[(.+)\]$/, '$1');
+    const isLocal = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
+
+    if (useLibpqCompat) {
+      // Respect explicit libpq compatibility mode configured in the environment.
+      ssl = undefined;
+    } else if (sslMode === 'disable' || isLocal) {
+      for (const key of sslModeKeys) {
+        parsed.searchParams.delete(key);
+      }
+      if (sslMode === 'disable') {
+        parsed.searchParams.set('sslmode', 'disable');
+      }
+      connectionString = parsed.toString();
+      ssl = false;
+    } else if (sslMode === 'no-verify') {
+      for (const key of sslModeKeys) {
+        parsed.searchParams.delete(key);
+      }
+      parsed.searchParams.set('sslmode', 'no-verify');
+      connectionString = parsed.toString();
+      ssl = { rejectUnauthorized: false };
+    } else {
+      // pg v8 treats prefer/require/verify-ca as verify-full; normalize explicitly
+      // so pg-connection-string does not emit deprecation warnings and TLS stays strict.
+      for (const key of sslModeKeys) {
+        parsed.searchParams.delete(key);
+      }
+      parsed.searchParams.set('sslmode', 'verify-full');
+      connectionString = parsed.toString();
+      ssl = { rejectUnauthorized: true };
+    }
+  } catch {
+    if (!/[?&]uselibpqcompat=true(?:&|$)/i.test(rawUrl)) {
+      connectionString = rawUrl.replace(
+        /([?&])sslmode=(?:prefer|require|verify-ca)(?=&|$)/gi,
+        '$1sslmode=verify-full',
+      );
+    }
+    ssl = { rejectUnauthorized: true };
+  }
+
+  return ssl !== undefined ? { connectionString, ssl } : { connectionString };
+}
+
 export async function getDb(): Promise<DbClient> {
   if (globalThis.__masjidDbClient) {
     return globalThis.__masjidDbClient;
@@ -1335,42 +1406,12 @@ export async function getDb(): Promise<DbClient> {
     const pgUrl = getPostgresConnectionString();
     if (pgUrl) {
       const { Pool } = await import('pg');
-      let connectionString = pgUrl;
-      let useSsl: boolean | { rejectUnauthorized: boolean } | undefined = {
-        rejectUnauthorized: true,
-      };
-      try {
-        const parsed = new URL(pgUrl);
-        const sslMode = parsed.searchParams.get('sslmode')?.toLowerCase();
-        const useLibpqCompat = parsed.searchParams.get('uselibpqcompat')?.toLowerCase() === 'true';
-        const isLocal =
-          parsed.hostname === 'localhost' ||
-          parsed.hostname === '127.0.0.1' ||
-          parsed.hostname === '::1';
-
-        if (sslMode === 'disable' || isLocal) {
-          useSsl = false;
-        } else if (useLibpqCompat) {
-          // Respect explicit libpq compatibility mode supplied by the environment
-          useSsl = undefined;
-        } else if (sslMode === 'no-verify') {
-          useSsl = { rejectUnauthorized: false };
-        } else {
-          // pg v8 already treats prefer/require/verify-ca as verify-full; set it explicitly
-          // to eliminate pg-connection-string warnings and preserve strict TLS verification.
-          parsed.searchParams.set('sslmode', 'verify-full');
-          connectionString = parsed.toString();
-          useSsl = { rejectUnauthorized: true };
-        }
-      } catch {
-        useSsl = { rejectUnauthorized: true };
-      }
+      const poolConfig = buildPostgresPoolConfig(pgUrl);
 
       const pool =
         globalThis.__masjidPgPool ||
         new Pool({
-          connectionString,
-          ...(useSsl !== undefined ? { ssl: useSsl } : {}),
+          ...poolConfig,
           max: 5,
           idleTimeoutMillis: 20_000,
           connectionTimeoutMillis: 10_000,
