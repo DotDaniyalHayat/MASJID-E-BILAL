@@ -1464,7 +1464,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
 
                     return (
                       <div
-                        className={`prayer-card-atm prayer-card-atm--${activePrayer.key} rounded-[28px] border p-3.5 sm:p-4 transition-all duration-700 ${
+                        className={`prayer-card-atm prayer-card-atm--${activePrayer.key} rounded-[28px] border p-2 sm:p-2.5 transition-all duration-700 ${
                           endingStatus.isEndingSoon
                             ? 'border-amber-400 ring-1 ring-amber-400/50 shadow-xl'
                             : activePrayer.key === 'zuhr'

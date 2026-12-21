@@ -196,8 +196,15 @@ export const DigitalDisplay: React.FC<DigitalDisplayProps> = ({
                   >
                     {p.nameAr}
                   </div>
-                  <div className="text-xl sm:text-2xl xl:text-3xl font-bold text-white tracking-wide mt-1">
+                  <div className="text-xl sm:text-2xl xl:text-3xl font-bold text-white tracking-wide mt-0.5">
                     {p.nameEn}
+                  </div>
+                  <div className="min-h-[16px] mt-1 text-[10px] sm:text-[11px] uppercase tracking-[0.14em] font-semibold">
+                    {isCurrent ? (
+                      <span className="text-[#93C5FD]">CURRENT PRAYER</span>
+                    ) : isNext ? (
+                      <span className="text-[#DBEAFE]">UPCOMING NEXT</span>
+                    ) : null}
                   </div>
                 </>
               }
@@ -223,7 +230,7 @@ export const DigitalDisplay: React.FC<DigitalDisplayProps> = ({
           );
         })}
 
-        {/* Sunrise + Jumu'ah Panel — Matching Two-Box Dark Frosted Symmetry */}
+        {/* Sunrise + Jumu'ah Panel — Matching Unified Single-Stack Liquid Glass */}
         <PrayerCard
           atmosphereKey={atmosphere?.phase === 'jumuah' ? 'jumuah' : 'sunrise'}
           showSunSpot={atmosphere?.phase === 'jumuah'}
