@@ -1335,26 +1335,42 @@ export async function getDb(): Promise<DbClient> {
     const pgUrl = getPostgresConnectionString();
     if (pgUrl) {
       const { Pool } = await import('pg');
-      let useSsl: boolean | { rejectUnauthorized: boolean } = { rejectUnauthorized: false };
+      let connectionString = pgUrl;
+      let useSsl: boolean | { rejectUnauthorized: boolean } | undefined = {
+        rejectUnauthorized: true,
+      };
       try {
         const parsed = new URL(pgUrl);
         const sslMode = parsed.searchParams.get('sslmode')?.toLowerCase();
-        if (
-          sslMode === 'disable' ||
+        const useLibpqCompat = parsed.searchParams.get('uselibpqcompat')?.toLowerCase() === 'true';
+        const isLocal =
           parsed.hostname === 'localhost' ||
-          parsed.hostname === '127.0.0.1'
-        ) {
+          parsed.hostname === '127.0.0.1' ||
+          parsed.hostname === '::1';
+
+        if (sslMode === 'disable' || isLocal) {
           useSsl = false;
+        } else if (useLibpqCompat) {
+          // Respect explicit libpq compatibility mode supplied by the environment
+          useSsl = undefined;
+        } else if (sslMode === 'no-verify') {
+          useSsl = { rejectUnauthorized: false };
+        } else {
+          // pg v8 already treats prefer/require/verify-ca as verify-full; set it explicitly
+          // to eliminate pg-connection-string warnings and preserve strict TLS verification.
+          parsed.searchParams.set('sslmode', 'verify-full');
+          connectionString = parsed.toString();
+          useSsl = { rejectUnauthorized: true };
         }
       } catch {
-        // Keep permissive TLS for hosted cloud Postgres URLs
+        useSsl = { rejectUnauthorized: true };
       }
 
       const pool =
         globalThis.__masjidPgPool ||
         new Pool({
-          connectionString: pgUrl,
-          ssl: useSsl,
+          connectionString,
+          ...(useSsl !== undefined ? { ssl: useSsl } : {}),
           max: 5,
           idleTimeoutMillis: 20_000,
           connectionTimeoutMillis: 10_000,
