@@ -19,6 +19,18 @@ async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
 
   if (!isProd) {
+    app.use((req, res, next) => {
+      if (
+        req.method === 'GET' &&
+        (req.path === '/' ||
+          /\.(html|css|webmanifest)$/i.test(req.path) ||
+          /(sw|registerSW)\.js$/i.test(req.path) ||
+          !/\.[a-z0-9]+$/i.test(req.path))
+      ) {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      }
+      next();
+    });
     const { createServer: createViteServer } = await import('vite');
     const hmrDisabled = process.env.DISABLE_HMR === 'true';
     const vite = await createViteServer({
@@ -34,20 +46,24 @@ async function startServer() {
     const distDir = path.resolve(process.cwd(), 'dist');
     app.use(
       express.static(distDir, {
-        maxAge: '1y',
-        immutable: true,
+        maxAge: 0,
         setHeaders(res, filePath) {
           if (
-            /\.(html|webmanifest|png|svg|ico|webp|jpe?g)$/i.test(filePath) ||
+            /\.(html|webmanifest)$/i.test(filePath) ||
             /(sw|registerSW)\.js$/i.test(filePath)
           ) {
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+            res.setHeader('Pragma', 'no-cache');
+          } else if (/[\\/]assets[\\/].*-[A-Za-z0-9_-]{6,}\.(js|css|woff2?)$/i.test(filePath) || /[\\/]fonts[\\/]/i.test(filePath)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          } else {
             res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
           }
         },
       }),
     );
     app.get('/{*splat}', (_req, res) => {
-      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }

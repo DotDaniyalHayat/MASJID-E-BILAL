@@ -380,6 +380,16 @@ export function resolveAtmospherePhase(
   };
 }
 
+const PHASE_ROOT_BACKGROUND: Record<AtmospherePhase, string> = {
+  fajr: '#07132c',
+  sunrise: '#3d587a',
+  zuhr: '#98c2e6',
+  asr: '#59636d',
+  maghrib: '#2b2646',
+  isha: '#050f24',
+  jumuah: '#94bde2',
+};
+
 /**
  * Syncs active CSS custom properties and `data-atmosphere` onto `:root`.
  */
@@ -387,7 +397,9 @@ export function applyAtmosphereTokensToRoot(resolution: AtmosphereResolution): v
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   const t = resolution.tokens;
+  const phaseBg = PHASE_ROOT_BACKGROUND[resolution.phase] || '#050f24';
   root.dataset.atmosphere = resolution.phase;
+  root.style.backgroundColor = phaseBg;
   root.style.setProperty('--atm-accent', t.accent);
   root.style.setProperty('--atm-accent-soft', t.accentSoft);
   root.style.setProperty('--atm-border', t.border);
@@ -397,4 +409,9 @@ export function applyAtmosphereTokensToRoot(resolution: AtmosphereResolution): v
   root.style.setProperty('--atm-header-glass-bg', t.headerGlassBg);
   root.style.setProperty('--atm-scrim-opacity', t.scrimOpacity);
   root.style.setProperty('--atm-text-shadow', t.textShadow);
+
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) {
+    metaTheme.setAttribute('content', phaseBg);
+  }
 }

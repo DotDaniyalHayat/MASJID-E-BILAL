@@ -11,6 +11,11 @@ import type {
 } from './types/timetable';
 import type { ShareCardPayload } from './components/ShareCardModal';
 import { OFFICIAL_SCHEDULE_VERSION } from './utils/annualScheduleData';
+import {
+  APP_BUILD_ID,
+  APP_BUILD_STORAGE_KEY,
+  TIMETABLE_CACHE_STORAGE_KEY,
+} from './utils/cacheVersion';
 import { buildInstantInitialTimetable } from './utils/instantTimetable';
 import { getKarachiNow } from './utils/karachiClock';
 
@@ -103,7 +108,12 @@ const EMPTY_PLATFORM: PublicPlatformPayload = {
 
 function getInitialTimetable(): TimetablePayload {
   try {
-    const cached = localStorage.getItem('masjid_cached_timetable');
+    const cachedBuild = localStorage.getItem(APP_BUILD_STORAGE_KEY);
+    if (APP_BUILD_ID !== 'dev' && cachedBuild !== APP_BUILD_ID) {
+      localStorage.removeItem(TIMETABLE_CACHE_STORAGE_KEY);
+      return buildInstantInitialTimetable();
+    }
+    const cached = localStorage.getItem(TIMETABLE_CACHE_STORAGE_KEY);
     if (cached) {
       const parsed = JSON.parse(cached) as TimetablePayload;
       const todayKarachi = getKarachiNow().isoDate;
@@ -113,7 +123,7 @@ function getInitialTimetable(): TimetablePayload {
       if (parsed?.date?.karachiIso === todayKarachi && versionMatch) {
         return parsed;
       }
-      localStorage.removeItem('masjid_cached_timetable');
+      localStorage.removeItem(TIMETABLE_CACHE_STORAGE_KEY);
     }
   } catch {
     // Ignore storage parse/access errors

@@ -19,8 +19,15 @@ export default defineConfig(({command, mode}) => {
   ).trim();
   const publicAppUrl = rawAppUrl && rawAppUrl !== 'MY_APP_URL' ? rawAppUrl : '';
 
+  const gitSha = (process.env.VERCEL_GIT_COMMIT_SHA || process.env.COMMIT_REF || '')
+    .trim()
+    .slice(0, 8);
+  const buildId =
+    command === 'build' ? `${gitSha || 'prod'}-${Date.now().toString(36)}` : 'dev';
+
   return {
     define: {
+      __APP_BUILD_ID__: JSON.stringify(buildId),
       'import.meta.env.APP_URL': JSON.stringify(publicAppUrl),
       'import.meta.env.VITE_APP_URL': JSON.stringify(publicAppUrl),
       ...(command === 'build' ? {'process.env.NODE_ENV': JSON.stringify('production')} : {}),
@@ -28,14 +35,22 @@ export default defineConfig(({command, mode}) => {
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'inject-app-build-id',
+        transformIndexHtml(html: string) {
+          return html.replace(/__APP_BUILD_ID_PLACEHOLDER__/g, buildId);
+        },
+      },
       VitePWA({
         registerType: 'autoUpdate',
+        injectRegister: false,
         includeAssets: [],
         manifest: {
           id: '/',
           name: 'Masjid-e-Bilal Prayer Timetable',
           short_name: 'Masjid Bilal',
-          description: 'Official daily prayer timetable, automatic Karachi Maghrib, Hijri calendar, and announcements for Masjid-e-Bilal.',
+          description:
+            'Official daily prayer timetable, automatic Karachi Maghrib, Hijri calendar, and announcements for Masjid-e-Bilal.',
           theme_color: '#071A3D',
           background_color: '#071A3D',
           display: 'standalone',
@@ -63,21 +78,58 @@ export default defineConfig(({command, mode}) => {
           ],
         },
         workbox: {
-          cacheId: 'masjid-bilal-v20261220',
+          cacheId: `masjid-bilal-${buildId}`,
           dontCacheBustURLsMatching: /^assets\/.*-[A-Za-z0-9_-]{8}\.(js|css)$/,
-          globPatterns: ['**/*.{js,css,html,ico,png,webp,svg,woff,woff2}'],
-          globIgnores: ['**/aistudio/**'],
+          // Never precache HTML documents or service worker files so first visits
+          // always fetch fresh network HTML & CSS/JS chunk references.
+          globPatterns: ['**/*.{js,css,ico,png,webp,svg,woff,woff2}'],
+          globIgnores: ['**/aistudio/**', '**/*.html', '**/sw.js', '**/registerSW.js'],
           ignoreURLParametersMatching: [/^v$/],
           cleanupOutdatedCaches: true,
           clientsClaim: true,
           skipWaiting: true,
+          navigateFallback: null,
           navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [
+            {
+              urlPattern: ({request}) =>
+                request.mode === 'navigate' || request.destination === 'document',
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: `masjid-html-shell-${buildId}`,
+                networkTimeoutSeconds: 3,
+                expiration: {
+                  maxEntries: 12,
+                  maxAgeSeconds: 60 * 60 * 24 * 7,
+                },
+                cacheableResponse: {
+                  statuses: [200],
+                },
+              },
+            },
+            {
+              urlPattern: ({request, url}) =>
+                request.destination === 'style' ||
+                /\.css(\?|$)/i.test(url.pathname) ||
+                /\/manifest\.webmanifest$/i.test(url.pathname),
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: `masjid-styles-shell-${buildId}`,
+                networkTimeoutSeconds: 3,
+                expiration: {
+                  maxEntries: 20,
+                  maxAgeSeconds: 60 * 60 * 24 * 7,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
             {
               urlPattern: /\/assets\/logo-watermark\.webp/i,
               handler: 'StaleWhileRevalidate',
               options: {
-                cacheName: 'masjid-logo-watermark-v20261220',
+                cacheName: `masjid-logo-watermark-${buildId}`,
                 expiration: {
                   maxEntries: 4,
                   maxAgeSeconds: 60 * 60 * 24 * 30,
@@ -91,7 +143,7 @@ export default defineConfig(({command, mode}) => {
               urlPattern: /^\/api\/(timetable\/today|schedule\/annual|timetable\/date)/i,
               handler: 'NetworkFirst',
               options: {
-                cacheName: 'masjid-timetable-api-v20261220',
+                cacheName: `masjid-timetable-api-${buildId}`,
                 networkTimeoutSeconds: 3,
                 expiration: {
                   maxEntries: 12,

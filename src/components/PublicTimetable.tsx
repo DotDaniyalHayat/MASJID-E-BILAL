@@ -1669,13 +1669,17 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
               {/* Dedicated Structured Friday / Jumu'ah Prayer Panel */}
               <div className="prayer-card-atm prayer-card-atm--jumuah rounded-[28px] border border-[#F3D9A4]/50 p-5 sm:p-6 space-y-4">
                 <SunSpotLayer variant="card" tone="jumuah" />
-                <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 pb-3 border-b border-[#60A5FA]/20">
-                  <div>
-                    <div className="font-calligraphy text-lg sm:text-xl text-[#93C5FD]" dir="rtl" lang="ar">
+                <div className="flex flex-col items-center justify-center text-center gap-2 pb-3 border-b border-[#60A5FA]/20">
+                  <div className="flex flex-col items-center text-center">
+                    <div
+                      className="font-calligraphy text-lg sm:text-xl text-[#93C5FD] text-center"
+                      dir="rtl"
+                      lang="ar"
+                    >
                       صلاة الجمعة المباركة
                     </div>
                     <h2
-                      className={`text-[#F7F5EE] font-bold ${
+                      className={`text-[#F7F5EE] font-bold text-center h-[36px] w-[192.3px] pt-0 ml-0 flex items-center justify-center ${
                         isUrdu
                           ? 'font-urdu text-xl sm:text-2xl'
                           : 'font-display text-2xl sm:text-3xl tracking-wide'
@@ -1686,7 +1690,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                   </div>
                   {jumuahNoteText && (
                     <p
-                      className={`text-xs sm:text-sm text-[#BFDBFE] ${
+                      className={`text-xs sm:text-sm text-[#BFDBFE] text-center ${
                         isUrdu ? 'font-urdu' : ''
                       }`}
                     >

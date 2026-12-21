@@ -60,6 +60,7 @@
         ]
       }
     </script>
+    <meta name="app-build-id" content="__APP_BUILD_ID_PLACEHOLDER__" />
     <meta name="theme-color" content="#071A3D" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -83,7 +84,81 @@
         rel="stylesheet"
       />
     </noscript>
-    <style>html,body{background-color:#071A3D;margin:0}</style>
+    <style>html,body{background-color:#050f24;margin:0}</style>
+    <script>
+      (function () {
+        try {
+          var buildId = '__APP_BUILD_ID_PLACEHOLDER__';
+          var isBuilt = buildId && buildId.indexOf('PLACEHOLDER') === -1 && buildId !== 'dev';
+          var legacyKeys = [
+            'masjid_theme',
+            'masjid_active_theme',
+            'masjid_atmosphere',
+            'masjid_atmosphere_phase',
+            'masjid_sky_phase',
+            'masjid_atmosphere_override',
+            'masjid_ui_theme',
+            'masjid_sw_version',
+            'atmosphere_phase',
+            'color-theme',
+            'theme'
+          ];
+          for (var i = 0; i < legacyKeys.length; i++) {
+            try { localStorage.removeItem(legacyKeys[i]); } catch (e) {}
+            try { sessionStorage.removeItem(legacyKeys[i]); } catch (e) {}
+          }
+          if (isBuilt) {
+            var prevBuild = null;
+            try { prevBuild = localStorage.getItem('masjid_app_build_id'); } catch (e) {}
+            if (prevBuild !== buildId) {
+              try { localStorage.removeItem('masjid_cached_timetable'); } catch (e) {}
+            }
+          }
+          var phaseColors = {
+            fajr: '#07132c',
+            sunrise: '#3d587a',
+            zuhr: '#98c2e6',
+            asr: '#59636d',
+            maghrib: '#2b2646',
+            isha: '#050f24',
+            jumuah: '#94bde2'
+          };
+          var params = new URLSearchParams(window.location.search);
+          var override = (params.get('atmosphere') || params.get('sky') || '').trim().toLowerCase();
+          var phase = phaseColors[override] ? override : null;
+          if (!phase) {
+            var parts = new Intl.DateTimeFormat('en-US', {
+              timeZone: 'Asia/Karachi',
+              hour12: false,
+              hour: '2-digit',
+              minute: '2-digit',
+              weekday: 'short'
+            }).formatToParts(new Date());
+            var hour = 0, minute = 0, weekday = 'Sun';
+            for (var p = 0; p < parts.length; p++) {
+              if (parts[p].type === 'hour') hour = Number(parts[p].value) % 24;
+              if (parts[p].type === 'minute') minute = Number(parts[p].value);
+              if (parts[p].type === 'weekday') weekday = parts[p].value;
+            }
+            var mins = hour * 60 + minute;
+            var isFri = weekday === 'Fri';
+            var fajr = 330, sunrise = 410, zuhr = 745, asr = 975, maghrib = 1080, isha = 1155;
+            var sunriseEnd = Math.min(sunrise + 90, Math.max(sunrise + 45, zuhr - 60));
+            if (mins >= fajr && mins < sunrise) phase = 'fajr';
+            else if (mins >= sunrise && mins < sunriseEnd) phase = 'sunrise';
+            else if (mins >= sunriseEnd && mins < asr) phase = (isFri && mins >= zuhr - 45) ? 'jumuah' : 'zuhr';
+            else if (mins >= asr && mins < maghrib) phase = 'asr';
+            else if (mins >= maghrib && mins < isha) phase = 'maghrib';
+            else phase = 'isha';
+          }
+          var bg = phaseColors[phase] || '#050f24';
+          document.documentElement.dataset.atmosphere = phase;
+          document.documentElement.style.backgroundColor = bg;
+          var metaTheme = document.querySelector('meta[name="theme-color"]');
+          if (metaTheme) metaTheme.setAttribute('content', bg);
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
