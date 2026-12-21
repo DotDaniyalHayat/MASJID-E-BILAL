@@ -585,14 +585,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
               <ArrowLeft className="w-4 h-4" />
               <span>Back to Timetable</span>
             </button>
-            <MosqueEmblem className="w-10 h-10" />
+            <MosqueEmblem className="w-12 h-12 shrink-0" />
           </div>
 
           <div className="space-y-1">
             <h1 className="font-display text-2xl font-bold text-[#1746B5]">
               Administrator Sign In
             </h1>
-            <p className="text-sm text-[#0B1F45]/65">
+            <p className="text-xs tracking-[0.04em] text-[#0B1F45]/65">
               MASJID-E-BILAL · Timetable & Announcement Management
             </p>
           </div>
@@ -777,7 +777,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
       {/* Top Admin Header */}
       <header className="sticky top-0 z-30 bg-[#1746B5] text-[#F8FBFF] border-b border-[#60A5FA]/30">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={onBackToSite}
@@ -786,12 +786,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
               <ArrowLeft className="w-4 h-4" />
               <span>Public Site</span>
             </button>
-            <div className="min-w-0">
-              <div className="font-display text-lg font-bold truncate">
-                Masjid-e-Bilal Admin
-              </div>
-              <div className="text-[11px] text-[#DBEAFE]/75 truncate">
-                Signed in as {adminUsername}
+            <div className="flex items-center gap-2 min-w-0">
+              <MosqueEmblem className="w-10 h-10 shrink-0 hidden sm:flex" />
+              <div className="min-w-0">
+                <div className="font-display text-[15px] font-bold leading-tight truncate">
+                  Masjid-e-Bilal Admin
+                </div>
+                <div className="text-[11px] text-[#DBEAFE]/75 truncate">
+                  Signed in as {adminUsername}
+                </div>
               </div>
             </div>
           </div>

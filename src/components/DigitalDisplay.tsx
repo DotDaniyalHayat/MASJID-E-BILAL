@@ -100,20 +100,20 @@ export const DigitalDisplay: React.FC<DigitalDisplayProps> = ({
         </div>
 
         {/* CENTER SECTION: Original Logo Above Mosque Name (Mathematically Centered) */}
-        <div className="order-1 sm:col-span-2 lg:col-span-1 lg:order-2 min-w-0 justify-self-center flex flex-col items-center justify-center text-center gap-0.5">
+        <div className="order-1 sm:col-span-2 lg:col-span-1 lg:order-2 min-w-0 justify-self-center flex flex-col items-center justify-center text-center gap-[1px]">
           <img
             src="/assets/logo-mark.webp?v=20261219b"
             alt="Masjid-e-Bilal"
-            width={50}
-            height={64}
+            width={60}
+            height={77}
             decoding="async"
-            className="h-9 sm:h-10 lg:h-10 xl:h-11 2xl:h-12 w-auto object-contain shrink-0"
+            className="h-11 sm:h-12 lg:h-12 xl:h-[54px] 2xl:h-[60px] w-auto object-contain shrink-0"
           />
-          <h1 className="font-masjid text-lg sm:text-xl lg:text-xl xl:text-2xl 2xl:text-3xl font-bold tracking-[0.12em] text-white leading-none whitespace-nowrap">
+          <h1 className="font-masjid text-[15px] sm:text-[17px] lg:text-[17px] xl:text-[20px] 2xl:text-[25px] font-bold tracking-[0.09em] text-white leading-none whitespace-nowrap">
             MASJID-E-BILAL
           </h1>
           <div
-            className="font-calligraphy text-sm sm:text-base lg:text-base xl:text-lg 2xl:text-xl text-[#93C5FD] leading-none"
+            className="font-calligraphy text-[12px] sm:text-[13.5px] lg:text-[13.5px] xl:text-[15px] 2xl:text-[17px] text-[#93C5FD] leading-none"
             dir="rtl"
             lang="ar"
           >

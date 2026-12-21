@@ -109,9 +109,9 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ card, language, 
           img.src = '/assets/logo-mark.png?v=20261219';
         });
         if (img.naturalWidth > 0 && !cancelled) {
-          const targetH = 88;
+          const targetH = 108;
           const targetW = (img.naturalWidth / img.naturalHeight) * targetH;
-          ctx.drawImage(img, (W - targetW) / 2, 134, targetW, targetH);
+          ctx.drawImage(img, (W - targetW) / 2, 126, targetW, targetH);
         }
       } catch {
         // continue without logo if blocked
@@ -122,8 +122,8 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ card, language, 
       // Brand header
       ctx.textAlign = 'center';
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = '700 30px "Cinzel", Georgia, serif';
-      ctx.fillText('MASJID-E-BILAL', W / 2, 266);
+      ctx.font = '700 25px "Cinzel", Georgia, serif';
+      ctx.fillText('MASJID-E-BILAL', W / 2, 270);
 
       ctx.fillStyle = '#93C5FD';
       ctx.font = '600 22px "DM Sans", sans-serif';

@@ -18,10 +18,10 @@ export const NotFoundPage: React.FC<NotFoundPageProps> = ({ onNavigate }) => {
         <img
           src="/assets/logo-mark.webp?v=20261219b"
           alt="Masjid-e-Bilal"
-          width={43}
-          height={56}
+          width={53}
+          height={68}
           decoding="async"
-          className="h-14 w-auto mx-auto object-contain"
+          className="h-[68px] w-auto mx-auto object-contain"
         />
         <div className="font-mono-tabular text-5xl font-bold text-[#93C5FD]">404</div>
         <h1 className="font-display text-2xl font-bold text-white">Page Not Found</h1>

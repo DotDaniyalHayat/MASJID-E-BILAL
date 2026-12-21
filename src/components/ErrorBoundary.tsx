@@ -45,10 +45,17 @@ export class ErrorBoundary extends React.Component<
     return (
       <div className="min-h-dvh bg-[#071A3D] text-[#F8FBFF] flex items-center justify-center p-6">
         <div className="max-w-md w-full rounded-2xl bg-[#0B1F45] border border-[#93C5FD]/50 p-6 text-center space-y-4 shadow-xl">
-          <div className="font-calligraphy text-2xl text-[#93C5FD]" dir="rtl" lang="ar">
+          <img
+            src="/assets/logo-mark.webp?v=20261219b"
+            alt="Masjid-e-Bilal"
+            width={44}
+            height={57}
+            className="h-14 w-auto mx-auto object-contain"
+          />
+          <div className="font-calligraphy text-xl text-[#93C5FD] leading-none" dir="rtl" lang="ar">
             مسجدِ بلال
           </div>
-          <h1 className="font-masjid text-xl font-bold tracking-[0.12em] text-[#F8FBFF]">
+          <h1 className="font-masjid text-base font-bold tracking-[0.09em] text-[#F8FBFF]">
             MASJID-E-BILAL
           </h1>
           <p className="text-sm text-[#DBEAFE] leading-relaxed">

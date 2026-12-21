@@ -410,17 +410,17 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                 <img
                   src="/assets/logo-mark.webp?v=20261219b"
                   alt="Masjid-e-Bilal Official Logo"
-                  width={20}
-                  height={25}
+                  width={24}
+                  height={30}
                   decoding="async"
                   fetchPriority="high"
-                  className="h-5 sm:h-6 w-auto mx-auto object-contain shrink-0 drop-shadow-[0_2px_8px_rgba(96,165,250,0.45)]"
+                  className="h-6 sm:h-[30px] w-auto mx-auto object-contain shrink-0 drop-shadow-[0_2px_8px_rgba(96,165,250,0.45)]"
                 />
-                <h1 className="font-masjid text-[11px] min-[390px]:text-[12px] sm:text-[14px] md:text-[15px] font-bold tracking-[0.08em] sm:tracking-[0.14em] text-white whitespace-nowrap leading-none mt-0.5 drop-shadow-[0_2px_8px_rgba(255,255,255,0.25)]">
+                <h1 className="font-masjid text-[9.5px] min-[390px]:text-[10.5px] sm:text-[11.5px] md:text-[12.5px] font-bold tracking-[0.06em] sm:tracking-[0.10em] text-white whitespace-nowrap leading-none mt-[1px] drop-shadow-[0_2px_8px_rgba(255,255,255,0.25)]">
                   MASJID-E-BILAL
                 </h1>
                 <div
-                  className="font-calligraphy text-[10px] sm:text-[12px] text-[#DBEAFE] leading-none mt-0.5 whitespace-nowrap"
+                  className="font-calligraphy text-[8.5px] sm:text-[10px] text-[#DBEAFE] leading-none mt-[1px] whitespace-nowrap"
                   dir="rtl"
                   lang="ar"
                 >
@@ -935,10 +935,10 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
               </div>
 
               {/* CENTER: Prominent Mosque Crest Aligned Beneath Header Brand */}
-              <div className="hidden md:flex md:justify-self-center flex-col items-center justify-center text-center gap-1 px-3">
-                <MosqueEmblem className="w-12 h-12 shrink-0 drop-shadow-[0_4px_14px_rgba(96,165,250,0.4)]" />
+              <div className="hidden md:flex md:justify-self-center flex-col items-center justify-center text-center gap-0.5 px-3">
+                <MosqueEmblem className="w-14 h-14 sm:w-[60px] sm:h-[60px] shrink-0 drop-shadow-[0_4px_14px_rgba(96,165,250,0.4)]" />
                 <span
-                  className="font-calligraphy text-sm text-[#93C5FD] leading-none"
+                  className="font-calligraphy text-[11.5px] sm:text-xs text-[#93C5FD] leading-none"
                   dir="rtl"
                   lang="ar"
                 >
@@ -2009,14 +2009,14 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
       {/* CLEAN MOSQUE FOOTER */}
       <footer className="border-t border-white/18 atm-glass-panel">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-start">
-          <div className="flex items-center gap-3">
-            <MosqueEmblem className="w-8 h-8 shrink-0" />
+          <div className="flex items-center gap-2.5">
+            <MosqueEmblem className="w-10 h-10 shrink-0" />
             <div>
-              <div className="flex items-baseline gap-2 flex-wrap justify-center sm:justify-start">
-                <span className="font-masjid text-sm font-bold tracking-[0.12em] text-[#F7F5EE]">
+              <div className="flex items-baseline gap-1.5 flex-wrap justify-center sm:justify-start">
+                <span className="font-masjid text-xs font-bold tracking-[0.09em] text-[#F7F5EE]">
                   MASJID-E-BILAL
                 </span>
-                <span className="font-calligraphy text-base text-[#93C5FD]" dir="rtl" lang="ar">
+                <span className="font-calligraphy text-[13.5px] text-[#93C5FD]" dir="rtl" lang="ar">
                   مسجدِ بلال
                 </span>
               </div>
