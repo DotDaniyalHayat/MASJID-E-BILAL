@@ -40,6 +40,7 @@ import { MONTH_NAMES_EN } from '../utils/i18n';
 import { formatTime24To12Client } from '../utils/karachiClock';
 import { AdminPlatformTabs } from './AdminPlatformTabs';
 import { AnnualScheduleManager } from './AnnualScheduleManager';
+import { IslamicDateManager } from './IslamicDateManager';
 import { MosqueEmblem } from './MosqueEmblem';
 
 interface AdminPanelProps {
@@ -830,7 +831,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
     { id: 'maghrib', label: 'Maghrib', icon: <Sun className="w-4 h-4" /> },
     { id: 'qaza', label: 'Ending & Qaza', icon: <Compass className="w-4 h-4" /> },
     { id: 'jumuah_eid', label: "Jumu'ah & Eid", icon: <Moon className="w-4 h-4" /> },
-    { id: 'hijri', label: 'Hijri Date', icon: <Calendar className="w-4 h-4" /> },
+    { id: 'hijri', label: 'Islamic Date Management', icon: <Calendar className="w-4 h-4" /> },
     { id: 'announcements', label: 'Notices', icon: <Megaphone className="w-4 h-4" /> },
     { id: 'ramadan', label: 'Ramadan', icon: <Moon className="w-4 h-4" /> },
     { id: 'community', label: 'Info & Events', icon: <Users className="w-4 h-4" /> },
@@ -1693,122 +1694,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
           </div>
         )}
 
-        {/* TAB 5: HIJRI DATE MANAGEMENT */}
+        {/* TAB 5: ISLAMIC DATE MANAGEMENT */}
         {overview && activeTab === 'hijri' && (
-          <section className="rounded-2xl bg-white border border-[#1746B5]/10 p-5 sm:p-6 space-y-5">
-            <div>
-              <h2 className="font-display text-xl font-bold text-[#1746B5]">
-                Islamic Hijri Date & Moon-Sighting Correction
-              </h2>
-              <p className="text-xs text-[#0B1F45]/65">
-                Current API Hijri Date:{' '}
-                {overview.hijriSettings.cached_hijri_day}{' '}
-                {overview.hijriSettings.cached_hijri_month_en}{' '}
-                {overview.hijriSettings.cached_hijri_year} AH
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <div className="text-xs font-semibold text-[#0B1F45]">
-                Quick Day Adjustment (-1, 0, +1 Day)
-              </div>
-              <div className="flex items-center gap-2">
-                {[-1, 0, 1].map((val) => (
-                  <button
-                    key={val}
-                    type="button"
-                    onClick={() => setHijriAdj(val)}
-                    className={`min-h-[44px] px-5 rounded-xl text-sm font-semibold border cursor-pointer ${
-                      hijriAdj === val
-                        ? 'bg-[#1746B5] text-white border-[#1746B5]'
-                        : 'bg-[#F8FBFF] text-[#0B1F45] border-[#1746B5]/20'
-                    }`}
-                  >
-                    {val > 0 ? `+${val} Day` : val === 0 ? '0 (No Adjustment)' : `${val} Day`}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="pt-2 border-t border-[#1746B5]/10 space-y-4">
-              <label className="flex items-center gap-3 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={hijriManualEnabled}
-                  onChange={(e) => setHijriManualEnabled(e.target.checked)}
-                  className="w-5 h-5 accent-[#1746B5]"
-                />
-                <span className="text-sm font-semibold text-[#0B1F45]">
-                  Override Hijri Date Manually (Local Ruet-e-Hilal / Moon Sighting)
-                </span>
-              </label>
-
-              {hijriManualEnabled && (
-                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Hijri Day (1-30)</label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={30}
-                      value={hijriManualDay}
-                      onChange={(e) => setHijriManualDay(e.target.value)}
-                      className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Month (English)</label>
-                    <input
-                      type="text"
-                      value={hijriManualMonthEn}
-                      onChange={(e) => setHijriManualMonthEn(e.target.value)}
-                      placeholder="e.g., Jumada al-Ula"
-                      className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Month (Arabic)</label>
-                    <input
-                      type="text"
-                      dir="rtl"
-                      value={hijriManualMonthAr}
-                      onChange={(e) => setHijriManualMonthAr(e.target.value)}
-                      lang="ar"
-                      placeholder="جمادى الأولى"
-                      className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm font-arabic text-[#0B1F45]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[#0B1F45] mb-1">Hijri Year</label>
-                    <input
-                      type="number"
-                      value={hijriManualYear}
-                      onChange={(e) => setHijriManualYear(e.target.value)}
-                      placeholder="1448"
-                      className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={() => handleSaveHijri(false)}
-                className="min-h-[44px] px-5 rounded-xl bg-[#1746B5] text-white text-sm font-semibold hover:bg-[#103A8C] cursor-pointer"
-              >
-                Save Hijri Date Settings
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSaveHijri(true)}
-                className="min-h-[44px] px-4 rounded-xl border border-[#1746B5]/20 text-sm font-medium text-[#1746B5] hover:bg-[#DBEAFE] cursor-pointer"
-              >
-                Reset to API Date
-              </button>
-            </div>
-          </section>
+          <IslamicDateManager
+            onNotify={notify}
+            onDataUpdated={async () => {
+              await loadOverview();
+              onDataUpdated();
+            }}
+          />
         )}
 
         {/* TAB 6: ANNOUNCEMENTS & NOTIFICATIONS */}

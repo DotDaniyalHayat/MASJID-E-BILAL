@@ -115,6 +115,25 @@ export interface TimetablePayload {
       source: 'aladhan' | 'cached' | 'manual' | 'unavailable';
       adjustmentDays: number;
       manualOverrideEnabled: boolean;
+      mode?: 'auto' | 'adjustment' | 'manual';
+      countryCode?: string;
+      countryName?: string;
+      authorityName?: string;
+      timezone?: string;
+      maghribTransitionEnabled?: boolean;
+      afterMaghrib?: boolean;
+      maghribTime24?: string;
+      scheduledChangeActive?: boolean;
+      scheduledChangeLabel?: string;
+      configVersion?: number;
+      lastUpdatedAt?: string;
+      autoCalculated?: {
+        day: number;
+        monthNumber: number;
+        monthEn: string;
+        monthAr: string;
+        year: number;
+      };
     };
   };
   prayers: PrayerItem[];

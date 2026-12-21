@@ -10,6 +10,7 @@ import type {
   TimetablePayload,
 } from './types/timetable';
 import type { ShareCardPayload } from './components/ShareCardModal';
+import { DEFAULT_ISLAMIC_DATE_CONFIG } from './config/islamic-date-config';
 import { OFFICIAL_SCHEDULE_VERSION } from './utils/annualScheduleData';
 import {
   APP_BUILD_ID,
@@ -316,27 +317,79 @@ export default function App() {
     }
   }, []);
 
+  const hijriVersionRef = useRef<string>('');
+
   useEffect(() => {
     fetchTimetable(false);
     fetchPlatform();
+
+    const checkHijriVersion = async () => {
+      try {
+        const res = await fetch(`/api/hijri/version?_t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const v = (await res.json()) as {
+          configVersion?: number;
+          karachiIso?: string;
+          afterMaghrib?: boolean;
+          day?: number;
+          monthEn?: string;
+        };
+        const sig = `${v.configVersion ?? 0}|${v.karachiIso ?? ''}|${Boolean(v.afterMaghrib)}|${v.day ?? 0}|${v.monthEn ?? ''}`;
+        if (hijriVersionRef.current && hijriVersionRef.current !== sig) {
+          fetchTimetable(true);
+        }
+        hijriVersionRef.current = sig;
+      } catch {
+        // Ignore transient network errors during background version check
+      }
+    };
+
+    const versionInterval = window.setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
+        void checkHijriVersion();
+      }
+    }, DEFAULT_ISLAMIC_DATE_CONFIG.syncPollIntervalMs);
+
     const interval = window.setInterval(() => {
       if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
         fetchTimetable(false);
         fetchPlatform();
       }
     }, 1000 * 60 * 2);
+
     const onVisibilityOrFocus = () => {
       if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        void checkHijriVersion();
         fetchTimetable(true);
         fetchPlatform();
       }
     };
+
+    let bc: BroadcastChannel | null = null;
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        bc = new BroadcastChannel('masjid_hijri_sync');
+        bc.onmessage = () => {
+          fetchTimetable(true);
+          fetchPlatform();
+        };
+      }
+    } catch {
+      bc = null;
+    }
+
     document.addEventListener('visibilitychange', onVisibilityOrFocus);
     window.addEventListener('focus', onVisibilityOrFocus);
     return () => {
+      window.clearInterval(versionInterval);
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisibilityOrFocus);
       window.removeEventListener('focus', onVisibilityOrFocus);
+      try {
+        bc?.close();
+      } catch {
+        // ignore
+      }
     };
   }, [fetchTimetable, fetchPlatform]);
 

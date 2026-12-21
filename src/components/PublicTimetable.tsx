@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { SUPPORTED_COUNTRIES, type SupportedCountryCode } from '../config/islamic-date-config';
 import type { AppRoute, Language, TimetablePayload } from '../types/timetable';
 import type { ShareCardPayload } from './ShareCardModal';
 import { COPY, MONTH_NAMES_EN, MONTH_NAMES_UR } from '../utils/i18n';
@@ -200,6 +201,32 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
     const timer = window.setInterval(checkDispatches, 30000);
     return () => window.clearInterval(timer);
   }, [alertsSubscribed]);
+
+  // Visitor-only Hijri country view (never modifies mosque's official Pakistan date or TV Display)
+  const [visitorCountry, setVisitorCountry] = useState<SupportedCountryCode>('PK');
+  const [visitorHijri, setVisitorHijri] = useState<TimetablePayload['date']['hijri'] | null>(null);
+
+  useEffect(() => {
+    if (visitorCountry === 'PK') {
+      setVisitorHijri(null);
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/hijri/current?country=${visitorCountry}&_t=${Date.now()}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!cancelled && json && json.day) {
+          setVisitorHijri(json as TimetablePayload['date']['hijri']);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [visitorCountry, data?.date?.hijri?.configVersion, data?.date?.hijri?.afterMaghrib]);
+
+  const displayedHijri =
+    visitorCountry !== 'PK' && visitorHijri ? visitorHijri : data?.date?.hijri;
 
   const countdown = useMemo(() => {
     if (!data) return null;
@@ -904,32 +931,44 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
 
                 <div className="space-y-1 pt-2 border-t border-white/12">
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-sm text-[#DBEAFE]">
-                    {data.date.hijri.monthAr && (
+                    {displayedHijri?.monthAr && (
                       <span
                         className="font-arabic text-base sm:text-lg text-[#93C5FD] leading-none"
                         dir="rtl"
                         lang="ar"
                       >
-                        {data.date.hijri.day} {data.date.hijri.monthAr} {data.date.hijri.year} هـ
+                        {displayedHijri.day} {displayedHijri.monthAr} {displayedHijri.year} هـ
                       </span>
                     )}
-                    {data.date.hijri.day > 0 && (
+                    {displayedHijri && displayedHijri.day > 0 && (
                       <>
-                        {data.date.hijri.monthAr && (
+                        {displayedHijri.monthAr && (
                           <span aria-hidden="true" className="text-[#93C5FD]/70">·</span>
                         )}
                         <span className="font-display text-sm sm:text-base font-bold text-[#F7F5EE] tracking-wide">
-                          {data.date.hijri.day} {data.date.hijri.monthEn} {data.date.hijri.year} AH
+                          {displayedHijri.day} {displayedHijri.monthEn} {displayedHijri.year} AH
                         </span>
                       </>
                     )}
                   </div>
 
-                  <div className="text-xs sm:text-sm text-[#BFDBFE]">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm text-[#BFDBFE]">
                     <span className={isUrdu ? 'font-urdu' : ''}>
                       {weekdayText}،{' '}
                       {isUrdu ? data.date.formattedGregorianUr : data.date.formattedGregorianEn}
                     </span>
+                    <select
+                      aria-label={isUrdu ? 'ہجری تاریخ کے لیے ملک منتخب کریں' : 'Select country for Hijri date'}
+                      value={visitorCountry}
+                      onChange={(e) => setVisitorCountry(e.target.value as SupportedCountryCode)}
+                      className="rounded-lg bg-white/10 border border-white/20 px-2 py-0.5 text-[11px] font-medium text-[#DBEAFE] focus:outline-none focus:ring-1 focus:ring-[#93C5FD] cursor-pointer"
+                    >
+                      {SUPPORTED_COUNTRIES.map((c) => (
+                        <option key={c.code} value={c.code} className="bg-[#0B1F45] text-white">
+                          {isUrdu ? c.nameUr : c.nameEn}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
               </div>
@@ -968,12 +1007,20 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                   </div>
                 )}
 
-                {(data.date.hijri.manualOverrideEnabled ||
-                  data.date.hijri.adjustmentDays !== 0) && (
-                  <span className={`text-xs text-[#93C5FD] ${isUrdu ? 'font-urdu' : ''}`}>
-                    {data.date.hijri.manualOverrideEnabled ? t.hijriManual : t.hijriAdjusted}
-                  </span>
-                )}
+                {displayedHijri &&
+                  (displayedHijri.manualOverrideEnabled ||
+                    displayedHijri.adjustmentDays !== 0 ||
+                    displayedHijri.scheduledChangeActive) && (
+                    <span className={`text-xs text-[#93C5FD] ${isUrdu ? 'font-urdu' : ''}`}>
+                      {displayedHijri.scheduledChangeActive
+                        ? isUrdu
+                          ? 'طے شدہ تبدیلی فعال'
+                          : 'Scheduled date active'
+                        : displayedHijri.manualOverrideEnabled
+                          ? t.hijriManual
+                          : `${t.hijriAdjusted} (${displayedHijri.adjustmentDays > 0 ? `+${displayedHijri.adjustmentDays}` : displayedHijri.adjustmentDays}d)`}
+                    </span>
+                  )}
 
                 <div className="flex flex-wrap items-center gap-1.5">
                   {onNavigate && (

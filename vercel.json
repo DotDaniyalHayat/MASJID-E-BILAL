@@ -148,5 +148,11 @@
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/hijri-schedule",
+      "schedule": "0 * * * *"
+    }
   ]
 }

@@ -46,6 +46,27 @@ import {
   parseScheduleXlsxBuffer,
   serializeScheduleCsv,
 } from './scheduleSpreadsheet.ts';
+import {
+  applyDueScheduledChanges,
+  bumpHijriConfigVersion,
+  computeResolvedFromConfig,
+  ensureCountryRow,
+  getAdminHijriOverview,
+  getHijriConfigVersion,
+  logHijriAudit,
+  resolveCountryHijri,
+  saveCountryHijriSettings,
+} from './hijriService.ts';
+import {
+  SUPPORTED_COUNTRIES,
+  applyHijriDayOffset,
+  getCountryProfile,
+  getHijriMonthByEnglishName,
+  getHijriMonthByNumber,
+  isValidIsoDate,
+  normalizeCountryCode,
+  type HijriMode,
+} from '../src/config/islamic-date-config.ts';
 import { buildTodayTimetablePayload } from './timetableService.ts';
 
 function isSafeHttpUrl(raw: string): boolean {
@@ -206,6 +227,97 @@ export function createApiApp(): express.Express {
       }
     }),
   );
+
+  // ---------------------------------------------------------------------------
+  // CENTRALIZED HIJRI DATE PUBLIC & CRON ENDPOINTS
+  // ---------------------------------------------------------------------------
+
+  app.get(
+    '/api/hijri/version',
+    asyncHandler(async (_req, res) => {
+      setNoStoreHeaders(res);
+      const db = await getDb();
+      await applyDueScheduledChanges(db, 'PK').catch(() => {});
+      const meta = await getHijriConfigVersion(db);
+      const pk = await resolveCountryHijri(db, 'PK', { lockTvPakistan: true });
+      res.json({
+        configVersion: meta.version,
+        updatedAt: meta.updatedAt,
+        karachiIso: getKarachiDateInfo().isoDate,
+        afterMaghrib: pk.afterMaghrib,
+        day: pk.day,
+        monthEn: pk.monthEn,
+        year: pk.year,
+        mode: pk.mode,
+      });
+    }),
+  );
+
+  app.get(
+    '/api/hijri/current',
+    asyncHandler(async (req, res) => {
+      setNoStoreHeaders(res);
+      const scope = String(req.query.scope || 'public').toLowerCase();
+      const lockTvPakistan = scope === 'tv';
+      const requestedCountry = lockTvPakistan
+        ? 'PK'
+        : String(req.query.country || 'PK').trim();
+      const db = await getDb();
+      const resolved = await resolveCountryHijri(db, requestedCountry, { lockTvPakistan });
+      res.json(resolved);
+    }),
+  );
+
+  app.get(
+    '/api/hijri/countries',
+    asyncHandler(async (_req, res) => {
+      setNoStoreHeaders(res);
+      const db = await getDb();
+      const items = [];
+      for (const profile of SUPPORTED_COUNTRIES) {
+        const resolved = await resolveCountryHijri(db, profile.code);
+        items.push({
+          code: profile.code,
+          nameEn: profile.nameEn,
+          nameUr: profile.nameUr,
+          timezone: resolved.timezone,
+          authorityName: resolved.authorityName,
+          mode: resolved.mode,
+          adjustmentDays: resolved.adjustmentDays,
+          afterMaghrib: resolved.afterMaghrib,
+          maghribTime24: resolved.maghribTime24,
+          day: resolved.day,
+          monthNumber: resolved.monthNumber,
+          monthEn: resolved.monthEn,
+          monthAr: resolved.monthAr,
+          year: resolved.year,
+        });
+      }
+      const meta = await getHijriConfigVersion(db);
+      res.json({ countries: items, configVersion: meta.version, updatedAt: meta.updatedAt });
+    }),
+  );
+
+  const handleCronHijriSchedule = asyncHandler(async (req, res) => {
+    setNoStoreHeaders(res);
+    const configuredSecret = (process.env.CRON_SECRET || '').trim();
+    if (configuredSecret) {
+      const auth = String(req.headers.authorization || '').trim();
+      if (auth !== `Bearer ${configuredSecret}`) {
+        res.status(401).json({ error: 'Unauthorized cron request' });
+        return;
+      }
+    }
+    const db = await getDb();
+    const result = await applyDueScheduledChanges(db);
+    res.json({
+      ok: true,
+      executedAt: new Date().toISOString(),
+      ...result,
+    });
+  });
+  app.get('/api/cron/hijri-schedule', handleCronHijriSchedule);
+  app.post('/api/cron/hijri-schedule', handleCronHijriSchedule);
 
   app.get(
     '/api/schedule/annual',
@@ -411,7 +523,8 @@ export function createApiApp(): express.Express {
         const city = settings.karachi_city || 'Karachi';
         const country = settings.karachi_country || 'Pakistan';
         const method = Number(settings.calculation_method || 1);
-        const adj = Number(hijriAdj?.adjustment_days || 0);
+        const pkHijri = await resolveCountryHijri(db, 'PK', { lockTvPakistan: true });
+        const adj = Number(pkHijri.adjustmentDays || 0);
         const offset = Number(settings.maghrib_offset_minutes || 0);
         const zuhr24 = settings.zuhr_fixed_time || '13:30';
 
@@ -421,13 +534,13 @@ export function createApiApp(): express.Express {
           timings?: Record<string, string>;
           date?: {
             gregorian?: { day?: string; weekday?: { en?: string } };
-            hijri?: { day?: string; month?: { en?: string; ar?: string } };
+            hijri?: { day?: string; month?: { number?: number; en?: string; ar?: string }; year?: string };
           };
         }> = [];
         let apiSource: 'aladhan' | 'fallback' = 'aladhan';
 
         try {
-          const url = `https://api.aladhan.com/v1/calendarByCity/${year}/${month}?city=${encodeURIComponent(city)}&country=${encodeURIComponent(country)}&method=${method}&school=1&adjustment=${adj}`;
+          const url = `https://api.aladhan.com/v1/calendarByCity/${year}/${month}?city=${encodeURIComponent(city)}&country=${encodeURIComponent(country)}&method=${method}&school=1&adjustment=0`;
           const response = await fetch(url, { signal: controller.signal });
           if (response.ok) {
             const json = (await response.json()) as { data?: typeof apiDays };
@@ -458,13 +571,46 @@ export function createApiApp(): express.Express {
             },
           );
 
+          const rawHijriDay = Number(apiDay?.date?.hijri?.day || 0);
+          const rawHijriYear = Number(apiDay?.date?.hijri?.year || 0);
+          const rawMonthNum =
+            Number(apiDay?.date?.hijri?.month?.number || 0) ||
+            getHijriMonthByEnglishName(apiDay?.date?.hijri?.month?.en)?.number ||
+            1;
+          const shiftedHijri =
+            rawHijriDay && rawHijriYear
+              ? applyHijriDayOffset(
+                  {
+                    day: rawHijriDay,
+                    monthNumber: rawMonthNum,
+                    monthEn: apiDay?.date?.hijri?.month?.en || '',
+                    monthAr: apiDay?.date?.hijri?.month?.ar || '',
+                    year: rawHijriYear,
+                  },
+                  adj,
+                )
+              : null;
+
+          const isTodayPk = dateIso === pkHijri.localGregorianDate;
+          const displayHijriDay = isTodayPk
+            ? String(pkHijri.day)
+            : shiftedHijri
+              ? String(shiftedHijri.day)
+              : '';
+          const displayHijriMonthEn = isTodayPk
+            ? pkHijri.monthEn
+            : shiftedHijri?.monthEn || '';
+          const displayHijriMonthAr = isTodayPk
+            ? pkHijri.monthAr
+            : shiftedHijri?.monthAr || '';
+
           days.push({
             dateIso,
             day: d,
             weekday: apiDay?.date?.gregorian?.weekday?.en?.slice(0, 3) || weekdayFallback,
-            hijriDay: apiDay?.date?.hijri?.day || '',
-            hijriMonthEn: apiDay?.date?.hijri?.month?.en || '',
-            hijriMonthAr: apiDay?.date?.hijri?.month?.ar || '',
+            hijriDay: displayHijriDay,
+            hijriMonthEn: displayHijriMonthEn,
+            hijriMonthAr: displayHijriMonthAr,
             fajrJamaat: formatTime24To12(annual.fajr),
             zuhrJamaat: formatTime24To12(zuhr24),
             asrJamaat: formatTime24To12(annual.asr),
@@ -1520,75 +1666,406 @@ export function createApiApp(): express.Express {
     }),
   );
 
-  // Hijri Date Settings
+  // ---------------------------------------------------------------------------
+  // CENTRALIZED HIJRI DATE MANAGEMENT (ADMIN PROTECTED)
+  // ---------------------------------------------------------------------------
+
+  app.get(
+    '/api/admin/hijri/overview',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const db = await getDb();
+      const country = String(req.query.country || 'PK');
+      const data = await getAdminHijriOverview(db, country);
+      res.json(data);
+    }),
+  );
+
+  app.post(
+    '/api/admin/hijri/preview',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const db = await getDb();
+      const {
+        countryCode,
+        mode,
+        adjustmentDays,
+        manualOverrideEnabled,
+        manualHijriDay,
+        manualHijriMonthNumber,
+        manualHijriMonthEn,
+        manualHijriMonthAr,
+        manualHijriYear,
+        authorityName,
+        timezone,
+        maghribTransitionEnabled,
+      } = req.body || {};
+
+      const code = normalizeCountryCode(countryCode || 'PK');
+      const row = await ensureCountryRow(db, code);
+      const profile = getCountryProfile(code);
+      const currentResolved = await resolveCountryHijri(db, code);
+
+      const effectiveMode: HijriMode =
+        mode === 'manual' || manualOverrideEnabled
+          ? 'manual'
+          : mode === 'adjustment'
+            ? 'adjustment'
+            : Number(adjustmentDays ?? 0) !== 0
+              ? 'adjustment'
+              : 'auto';
+
+      const adj = Number(adjustmentDays ?? 0);
+      if (!Number.isInteger(adj) || adj < -30 || adj > 30) {
+        res.status(400).json({ error: 'Adjustment must be an integer between -30 and +30 days.' });
+        return;
+      }
+
+      const manualDate =
+        effectiveMode === 'manual' && manualHijriDay && manualHijriYear
+          ? {
+              day: Number(manualHijriDay),
+              monthNumber:
+                Number(manualHijriMonthNumber || 0) ||
+                getHijriMonthByEnglishName(manualHijriMonthEn)?.number ||
+                1,
+              monthEn: String(manualHijriMonthEn || '').trim(),
+              monthAr: String(manualHijriMonthAr || '').trim(),
+              year: Number(manualHijriYear),
+            }
+          : null;
+
+      const preview = computeResolvedFromConfig({
+        countryCode: code,
+        countryName: row.country_name || profile.nameEn,
+        authorityName: String(authorityName || row.authority_name || profile.defaultAuthority),
+        timezone: String(timezone || row.timezone || profile.timezone),
+        mode: effectiveMode,
+        adjustmentDays: adj,
+        manualDate,
+        maghribTransitionEnabled:
+          typeof maghribTransitionEnabled === 'boolean'
+            ? maghribTransitionEnabled
+            : Number(row.maghrib_transition_enabled) === 1,
+        autoDate: currentResolved.autoCalculated,
+        weekdayAr: currentResolved.weekdayAr,
+        sunset24: currentResolved.sunsetTime24,
+        maghrib24: currentResolved.maghribTime24,
+        baseSource: currentResolved.source === 'manual' ? 'aladhan' : currentResolved.source,
+        configVersion: currentResolved.configVersion,
+        lastUpdatedAt: currentResolved.lastUpdatedAt,
+      });
+
+      res.json({ preview });
+    }),
+  );
+
+  // Hijri Date Settings (backward-compatible + centralized multi-country + -30..+30)
   app.put(
     '/api/admin/hijri',
     requireAdmin,
     asyncHandler(async (req, res) => {
       const admin = (req as express.Request & { admin: { username: string } }).admin;
-      const {
-        adjustmentDays,
-        manualOverrideEnabled,
-        manualHijriDay,
-        manualHijriMonthEn,
-        manualHijriMonthAr,
-        manualHijriYear,
-        resetToApi,
-      } = req.body || {};
       const db = await getDb();
       if (!ensurePersistentWrite(db, res)) return;
 
-      if (resetToApi) {
-        await db.run(
-          `UPDATE hijri_date_settings SET
-             adjustment_days = 0,
-             manual_override_enabled = 0,
-             manual_hijri_day = NULL,
-             manual_hijri_month_en = NULL,
-             manual_hijri_month_ar = NULL,
-             manual_hijri_year = NULL,
-             updated_at = CURRENT_TIMESTAMP
-           WHERE id = 1`,
+      try {
+        const result = await saveCountryHijriSettings(db, {
+          countryCode: req.body?.countryCode,
+          mode: req.body?.mode,
+          adjustmentDays: req.body?.adjustmentDays,
+          manualOverrideEnabled: req.body?.manualOverrideEnabled,
+          manualHijriDay: req.body?.manualHijriDay,
+          manualHijriMonthNumber: req.body?.manualHijriMonthNumber,
+          manualHijriMonthEn: req.body?.manualHijriMonthEn,
+          manualHijriMonthAr: req.body?.manualHijriMonthAr,
+          manualHijriYear: req.body?.manualHijriYear,
+          authorityName: req.body?.authorityName,
+          timezone: req.body?.timezone,
+          maghribTransitionEnabled: req.body?.maghribTransitionEnabled,
+          resetToApi: Boolean(req.body?.resetToApi),
+          adminUsername: admin.username,
+        });
+
+        await logAdminActivity(
+          db,
+          admin.username,
+          req.body?.resetToApi ? 'reset' : 'update',
+          'hijri',
+          `${result.resolved.countryCode}: mode=${result.resolved.mode}, adj=${result.resolved.adjustmentDays}, date=${result.resolved.day} ${result.resolved.monthEn} ${result.resolved.year} AH`,
         );
-        await fetchAndCacheKarachiDailyData(db, true);
-        await logAdminActivity(db, admin.username, 'reset', 'hijri', 'Reset to AlAdhan API');
-        res.json({ ok: true });
+
+        res.json({ ok: true, resolved: result.resolved, configVersion: result.version });
+      } catch (err) {
+        res.status(400).json({ error: (err as Error).message || 'Invalid Hijri date configuration' });
+      }
+    }),
+  );
+
+  app.post(
+    '/api/admin/hijri/schedules',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const admin = (req as express.Request & { admin: { username: string } }).admin;
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
+
+      const {
+        countryCode,
+        effectiveGregorianDate,
+        endGregorianDate,
+        changeType,
+        adjustmentDays,
+        hijriDay,
+        hijriMonthNumber,
+        hijriYear,
+        note,
+      } = req.body || {};
+
+      const code = normalizeCountryCode(countryCode || 'PK');
+      const effDate = String(effectiveGregorianDate || '').trim();
+      const endDate = String(endGregorianDate || '').trim();
+      if (!isValidIsoDate(effDate)) {
+        res.status(400).json({ error: 'Valid effective Gregorian date (YYYY-MM-DD) is required.' });
+        return;
+      }
+      if (endDate && (!isValidIsoDate(endDate) || endDate < effDate)) {
+        res.status(400).json({ error: 'End date must be on or after the effective date.' });
+        return;
+      }
+      if (!['manual_date', 'adjustment', 'reset_auto'].includes(changeType)) {
+        res.status(400).json({ error: 'Invalid scheduled change type.' });
         return;
       }
 
       const adj = Number(adjustmentDays ?? 0);
-      if (![-1, 0, 1].includes(adj)) {
-        res.status(400).json({ error: 'Hijri adjustment must be -1, 0, or 1' });
+      if (changeType === 'adjustment' && (!Number.isInteger(adj) || adj < -30 || adj > 30)) {
+        res.status(400).json({ error: 'Adjustment must be an integer between -30 and +30 days.' });
         return;
       }
 
-      await db.run(
-        `UPDATE hijri_date_settings SET
-           adjustment_days = ?,
-           manual_override_enabled = ?,
-           manual_hijri_day = ?,
-           manual_hijri_month_en = ?,
-           manual_hijri_month_ar = ?,
-           manual_hijri_year = ?,
-           updated_at = CURRENT_TIMESTAMP
-         WHERE id = 1`,
-        adj,
-        manualOverrideEnabled ? 1 : 0,
-        manualHijriDay ? Number(manualHijriDay) : null,
-        manualHijriMonthEn ? String(manualHijriMonthEn).trim() : null,
-        manualHijriMonthAr ? String(manualHijriMonthAr).trim() : null,
-        manualHijriYear ? Number(manualHijriYear) : null,
+      let day: number | null = null;
+      let monthNum: number | null = null;
+      let monthEn: string | null = null;
+      let monthAr: string | null = null;
+      let year: number | null = null;
+
+      if (changeType === 'manual_date') {
+        const d = Number(hijriDay);
+        const m = Number(hijriMonthNumber);
+        const y = Number(hijriYear);
+        if (!Number.isInteger(d) || d < 1 || d > 30) {
+          res.status(400).json({ error: 'Scheduled Hijri day must be between 1 and 30.' });
+          return;
+        }
+        if (!Number.isInteger(m) || m < 1 || m > 12) {
+          res.status(400).json({ error: 'Please select a valid Hijri month.' });
+          return;
+        }
+        if (!Number.isInteger(y) || y < 1300 || y > 1600) {
+          res.status(400).json({ error: 'Scheduled Hijri year must be between 1300 and 1600.' });
+          return;
+        }
+        const mInfo = getHijriMonthByNumber(m);
+        day = d;
+        monthNum = mInfo.number;
+        monthEn = mInfo.en;
+        monthAr = mInfo.ar;
+        year = y;
+      }
+
+      const inserted = await db.run(
+        `INSERT INTO hijri_scheduled_changes (
+           country_code, effective_gregorian_date, end_gregorian_date, change_type,
+           adjustment_days, hijri_day, hijri_month_number, hijri_month_en, hijri_month_ar, hijri_year,
+           note, status, created_by
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
+        code,
+        effDate,
+        endDate || null,
+        changeType,
+        changeType === 'adjustment' ? adj : 0,
+        day,
+        monthNum,
+        monthEn,
+        monthAr,
+        year,
+        String(note || '').trim().slice(0, 200),
+        admin.username,
       );
 
-      await fetchAndCacheKarachiDailyData(db, true);
+      // Immediately execute if effective date is already today or earlier
+      await applyDueScheduledChanges(db, code);
+      await bumpHijriConfigVersion(db, admin.username);
+      await logHijriAudit(db, {
+        countryCode: code,
+        previousDate: 'Scheduled Rule',
+        newDate:
+          changeType === 'manual_date'
+            ? `${day} ${monthEn} ${year} AH on ${effDate}`
+            : changeType === 'adjustment'
+              ? `${adj > 0 ? `+${adj}` : adj}d on ${effDate}`
+              : `Reset to Auto on ${effDate}`,
+        adjustmentApplied: changeType === 'adjustment' ? adj : 0,
+        mode: changeType === 'manual_date' ? 'manual' : changeType === 'adjustment' ? 'adjustment' : 'auto',
+        changeSource: 'scheduled',
+        adminUsername: admin.username,
+        details: String(note || `Created schedule #${inserted.lastInsertRowid}`).slice(0, 200),
+      });
+      await logAdminActivity(db, admin.username, 'create', 'hijri_schedule', `${code} ${changeType} on ${effDate}`);
+      res.status(201).json({ ok: true, id: Number(inserted.lastInsertRowid) });
+    }),
+  );
+
+  app.put(
+    '/api/admin/hijri/schedules/:id',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const admin = (req as express.Request & { admin: { username: string } }).admin;
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        res.status(400).json({ error: 'Invalid schedule ID.' });
+        return;
+      }
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
+
+      const existing = await db.get<{ id: number; country_code: string }>(
+        `SELECT id, country_code FROM hijri_scheduled_changes WHERE id = ?`,
+        id,
+      );
+      if (!existing) {
+        res.status(404).json({ error: 'Scheduled change not found.' });
+        return;
+      }
+
+      const {
+        countryCode,
+        effectiveGregorianDate,
+        endGregorianDate,
+        changeType,
+        adjustmentDays,
+        hijriDay,
+        hijriMonthNumber,
+        hijriYear,
+        note,
+      } = req.body || {};
+
+      const code = normalizeCountryCode(countryCode || existing.country_code);
+      const effDate = String(effectiveGregorianDate || '').trim();
+      const endDate = String(endGregorianDate || '').trim();
+      if (!isValidIsoDate(effDate)) {
+        res.status(400).json({ error: 'Valid effective Gregorian date (YYYY-MM-DD) is required.' });
+        return;
+      }
+      if (endDate && (!isValidIsoDate(endDate) || endDate < effDate)) {
+        res.status(400).json({ error: 'End date must be on or after the effective date.' });
+        return;
+      }
+      if (!['manual_date', 'adjustment', 'reset_auto'].includes(changeType)) {
+        res.status(400).json({ error: 'Invalid scheduled change type.' });
+        return;
+      }
+      const adj = Number(adjustmentDays ?? 0);
+      if (changeType === 'adjustment' && (!Number.isInteger(adj) || adj < -30 || adj > 30)) {
+        res.status(400).json({ error: 'Adjustment must be between -30 and +30 days.' });
+        return;
+      }
+
+      let day: number | null = null;
+      let monthNum: number | null = null;
+      let monthEn: string | null = null;
+      let monthAr: string | null = null;
+      let year: number | null = null;
+
+      if (changeType === 'manual_date') {
+        const d = Number(hijriDay);
+        const m = Number(hijriMonthNumber);
+        const y = Number(hijriYear);
+        if (!Number.isInteger(d) || d < 1 || d > 30 || !Number.isInteger(m) || m < 1 || m > 12 || !Number.isInteger(y) || y < 1300 || y > 1600) {
+          res.status(400).json({ error: 'Provide a valid Hijri day (1–30), month (1–12), and year (1300–1600).' });
+          return;
+        }
+        const mInfo = getHijriMonthByNumber(m);
+        day = d;
+        monthNum = mInfo.number;
+        monthEn = mInfo.en;
+        monthAr = mInfo.ar;
+        year = y;
+      }
+
+      await db.run(
+        `UPDATE hijri_scheduled_changes SET
+           country_code = ?,
+           effective_gregorian_date = ?,
+           end_gregorian_date = ?,
+           change_type = ?,
+           adjustment_days = ?,
+           hijri_day = ?,
+           hijri_month_number = ?,
+           hijri_month_en = ?,
+           hijri_month_ar = ?,
+           hijri_year = ?,
+           note = ?,
+           status = 'pending',
+           updated_at = CURRENT_TIMESTAMP
+         WHERE id = ?`,
+        code,
+        effDate,
+        endDate || null,
+        changeType,
+        changeType === 'adjustment' ? adj : 0,
+        day,
+        monthNum,
+        monthEn,
+        monthAr,
+        year,
+        String(note || '').trim().slice(0, 200),
+        id,
+      );
+
+      await applyDueScheduledChanges(db, code);
+      await bumpHijriConfigVersion(db, admin.username);
+      await logAdminActivity(db, admin.username, 'update', 'hijri_schedule', `Edited schedule #${id}`);
+      res.json({ ok: true });
+    }),
+  );
+
+  app.delete(
+    '/api/admin/hijri/schedules/:id',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const admin = (req as express.Request & { admin: { username: string } }).admin;
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        res.status(400).json({ error: 'Invalid schedule ID.' });
+        return;
+      }
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
+      await db.run(`DELETE FROM hijri_scheduled_changes WHERE id = ?`, id);
+      await bumpHijriConfigVersion(db, admin.username);
+      await logAdminActivity(db, admin.username, 'delete', 'hijri_schedule', `Deleted schedule #${id}`);
+      res.json({ ok: true });
+    }),
+  );
+
+  app.post(
+    '/api/admin/hijri/schedules/run',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const admin = (req as express.Request & { admin: { username: string } }).admin;
+      const db = await getDb();
+      if (!ensurePersistentWrite(db, res)) return;
+      const result = await applyDueScheduledChanges(db);
       await logAdminActivity(
         db,
         admin.username,
-        'update',
-        'hijri',
-        `adj=${adj}, manual=${Boolean(manualOverrideEnabled)}`,
+        'run_scheduler',
+        'hijri_schedule',
+        `applied=${result.appliedCount}, completed=${result.completedCount}`,
       );
-      res.json({ ok: true });
+      res.json({ ok: true, ...result });
     }),
   );
 
@@ -2205,6 +2682,9 @@ export function createApiApp(): express.Express {
         ),
         prayer_overrides: await db.all(`SELECT * FROM prayer_overrides`),
         hijri_date_settings: await db.get(`SELECT * FROM hijri_date_settings WHERE id = 1`),
+        hijri_country_settings: await db.all(`SELECT * FROM hijri_country_settings`),
+        hijri_scheduled_changes: await db.all(`SELECT * FROM hijri_scheduled_changes ORDER BY id ASC`),
+        hijri_date_audit_log: await db.all(`SELECT * FROM hijri_date_audit_log ORDER BY id DESC LIMIT 200`),
         qaza_settings: await db.get(`SELECT * FROM qaza_settings WHERE id = 1`),
         eid_prayer: await db.get(`SELECT * FROM eid_prayer WHERE id = 1`),
         announcements: await db.all(`SELECT * FROM announcements ORDER BY id ASC`),

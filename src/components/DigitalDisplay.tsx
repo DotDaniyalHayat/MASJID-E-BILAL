@@ -121,14 +121,22 @@ export const DigitalDisplay: React.FC<DigitalDisplayProps> = ({
           </div>
         </div>
 
-        {/* RIGHT SECTION: English/Gregorian & Islamic/Hijri Dates */}
+        {/* RIGHT SECTION: English/Gregorian & Official Pakistan Islamic/Hijri Dates (Locked to Asia/Karachi) */}
         <div className="order-3 min-w-0 justify-self-center sm:justify-self-end text-center sm:text-right">
           <div className="text-base sm:text-lg lg:text-lg xl:text-2xl 2xl:text-[1.75rem] font-medium text-white leading-snug tracking-wide">
             {data.date.weekdayEn}, {data.date.formattedGregorianEn}
           </div>
           {data.date.hijri.monthEn && (
-            <div className="text-sm sm:text-base lg:text-base xl:text-xl 2xl:text-2xl font-semibold text-[#93C5FD] mt-0.5 leading-snug">
-              {data.date.hijri.day} {data.date.hijri.monthEn} {data.date.hijri.year} AH
+            <div className="text-sm sm:text-base lg:text-base xl:text-xl 2xl:text-2xl font-semibold text-[#93C5FD] mt-0.5 leading-snug flex flex-wrap items-center justify-center sm:justify-end gap-x-2">
+              {data.date.hijri.monthAr && (
+                <span className="font-arabic" dir="rtl" lang="ar">
+                  {data.date.hijri.day} {data.date.hijri.monthAr} {data.date.hijri.year} هـ
+                </span>
+              )}
+              {data.date.hijri.monthAr && <span className="opacity-60">·</span>}
+              <span>
+                {data.date.hijri.day} {data.date.hijri.monthEn} {data.date.hijri.year} AH
+              </span>
             </div>
           )}
         </div>

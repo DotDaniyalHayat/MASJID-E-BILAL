@@ -5,6 +5,10 @@ import path from 'node:path';
 import type { DatabaseSync as NodeDatabaseSync } from 'node:sqlite';
 import type { Pool as PgPool, PoolClient as PgPoolClient } from 'pg';
 import { OFFICIAL_SCHEDULE_VERSION, PDF_ANNUAL_SCHEDULE } from './pdfSchedule.ts';
+import {
+  DEFAULT_ISLAMIC_DATE_CONFIG,
+  SUPPORTED_COUNTRIES,
+} from '../src/config/islamic-date-config.ts';
 
 type DatabaseSync = NodeDatabaseSync;
 
@@ -43,6 +47,8 @@ const SERIAL_ID_TABLES = new Set([
   'mosque_events',
   'contact_messages',
   'admin_audit_log',
+  'hijri_scheduled_changes',
+  'hijri_date_audit_log',
 ]);
 
 declare global {
@@ -353,7 +359,7 @@ async function initPostgresSchemaAndSeed(db: DbClient): Promise<void> {
 
     CREATE TABLE IF NOT EXISTS hijri_date_settings (
       id INTEGER PRIMARY KEY CHECK (id = 1),
-      adjustment_days INTEGER NOT NULL DEFAULT 0 CHECK (adjustment_days IN (-1, 0, 1)),
+      adjustment_days INTEGER NOT NULL DEFAULT 0 CHECK (adjustment_days BETWEEN -30 AND 30),
       manual_override_enabled INTEGER NOT NULL DEFAULT 0,
       manual_hijri_day INTEGER,
       manual_hijri_month_en TEXT,
@@ -366,7 +372,78 @@ async function initPostgresSchemaAndSeed(db: DbClient): Promise<void> {
       cached_hijri_month_ar TEXT,
       cached_hijri_year INTEGER,
       cached_weekday_ar TEXT,
+      mode TEXT NOT NULL DEFAULT 'auto',
+      country_code TEXT NOT NULL DEFAULT 'PK',
+      authority_name TEXT NOT NULL DEFAULT 'Central Ruet-e-Hilal Committee Pakistan',
+      timezone TEXT NOT NULL DEFAULT 'Asia/Karachi',
+      maghrib_transition_enabled INTEGER NOT NULL DEFAULT 1,
+      updated_by TEXT NOT NULL DEFAULT '',
+      last_sync_at TEXT,
+      config_version INTEGER NOT NULL DEFAULT 1,
       updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS hijri_country_settings (
+      country_code TEXT PRIMARY KEY,
+      country_name TEXT NOT NULL,
+      timezone TEXT NOT NULL,
+      city TEXT NOT NULL DEFAULT '',
+      aladhan_country TEXT NOT NULL DEFAULT '',
+      calculation_method INTEGER NOT NULL DEFAULT 1,
+      authority_name TEXT NOT NULL DEFAULT '',
+      mode TEXT NOT NULL DEFAULT 'auto',
+      adjustment_days INTEGER NOT NULL DEFAULT 0 CHECK (adjustment_days BETWEEN -30 AND 30),
+      manual_hijri_day INTEGER,
+      manual_hijri_month_number INTEGER,
+      manual_hijri_month_en TEXT,
+      manual_hijri_month_ar TEXT,
+      manual_hijri_year INTEGER,
+      maghrib_transition_enabled INTEGER NOT NULL DEFAULT 1,
+      cached_gregorian_date TEXT,
+      cached_sunset_time TEXT,
+      cached_maghrib_time TEXT,
+      cached_hijri_day INTEGER,
+      cached_hijri_month_number INTEGER,
+      cached_hijri_month_en TEXT,
+      cached_hijri_month_ar TEXT,
+      cached_hijri_year INTEGER,
+      cached_weekday_ar TEXT,
+      updated_by TEXT NOT NULL DEFAULT '',
+      last_sync_at TEXT,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS hijri_scheduled_changes (
+      id SERIAL PRIMARY KEY,
+      country_code TEXT NOT NULL DEFAULT 'PK',
+      effective_gregorian_date TEXT NOT NULL,
+      end_gregorian_date TEXT,
+      change_type TEXT NOT NULL CHECK (change_type IN ('manual_date', 'adjustment', 'reset_auto')),
+      adjustment_days INTEGER NOT NULL DEFAULT 0 CHECK (adjustment_days BETWEEN -30 AND 30),
+      hijri_day INTEGER,
+      hijri_month_number INTEGER,
+      hijri_month_en TEXT,
+      hijri_month_ar TEXT,
+      hijri_year INTEGER,
+      note TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'active', 'completed', 'cancelled')),
+      created_by TEXT NOT NULL DEFAULT 'admin',
+      applied_at TEXT,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS hijri_date_audit_log (
+      id SERIAL PRIMARY KEY,
+      country_code TEXT NOT NULL DEFAULT 'PK',
+      previous_date TEXT NOT NULL DEFAULT '',
+      new_date TEXT NOT NULL DEFAULT '',
+      adjustment_applied INTEGER NOT NULL DEFAULT 0,
+      mode TEXT NOT NULL DEFAULT 'auto',
+      change_source TEXT NOT NULL DEFAULT 'manual',
+      admin_username TEXT NOT NULL DEFAULT 'admin',
+      details TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
 
     CREATE TABLE IF NOT EXISTS announcements (
@@ -553,6 +630,16 @@ async function initPostgresSchemaAndSeed(db: DbClient): Promise<void> {
     ALTER TABLE announcements ADD COLUMN IF NOT EXISTS start_time TEXT NOT NULL DEFAULT '';
     ALTER TABLE announcements ADD COLUMN IF NOT EXISTS image_url TEXT NOT NULL DEFAULT '';
     ALTER TABLE announcements ADD COLUMN IF NOT EXISTS extended_category TEXT NOT NULL DEFAULT '';
+    ALTER TABLE hijri_date_settings ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'auto';
+    ALTER TABLE hijri_date_settings ADD COLUMN IF NOT EXISTS country_code TEXT NOT NULL DEFAULT 'PK';
+    ALTER TABLE hijri_date_settings ADD COLUMN IF NOT EXISTS authority_name TEXT NOT NULL DEFAULT 'Central Ruet-e-Hilal Committee Pakistan';
+    ALTER TABLE hijri_date_settings ADD COLUMN IF NOT EXISTS timezone TEXT NOT NULL DEFAULT 'Asia/Karachi';
+    ALTER TABLE hijri_date_settings ADD COLUMN IF NOT EXISTS maghrib_transition_enabled INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE hijri_date_settings ADD COLUMN IF NOT EXISTS updated_by TEXT NOT NULL DEFAULT '';
+    ALTER TABLE hijri_date_settings ADD COLUMN IF NOT EXISTS last_sync_at TEXT;
+    ALTER TABLE hijri_date_settings ADD COLUMN IF NOT EXISTS config_version INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE hijri_date_settings DROP CONSTRAINT IF EXISTS hijri_date_settings_adjustment_days_check;
+    ALTER TABLE hijri_date_settings ADD CONSTRAINT hijri_date_settings_adjustment_days_check CHECK (adjustment_days BETWEEN -30 AND 30);
   `);
 
   await seedInitialData(db);
@@ -643,7 +730,7 @@ async function initSqliteSchemaAndSeed(sqliteDb: DatabaseSync, isPersistent: boo
 
     CREATE TABLE IF NOT EXISTS hijri_date_settings (
       id INTEGER PRIMARY KEY CHECK (id = 1),
-      adjustment_days INTEGER NOT NULL DEFAULT 0 CHECK (adjustment_days IN (-1, 0, 1)),
+      adjustment_days INTEGER NOT NULL DEFAULT 0 CHECK (adjustment_days BETWEEN -30 AND 30),
       manual_override_enabled INTEGER NOT NULL DEFAULT 0,
       manual_hijri_day INTEGER,
       manual_hijri_month_en TEXT,
@@ -656,7 +743,78 @@ async function initSqliteSchemaAndSeed(sqliteDb: DatabaseSync, isPersistent: boo
       cached_hijri_month_ar TEXT,
       cached_hijri_year INTEGER,
       cached_weekday_ar TEXT,
+      mode TEXT NOT NULL DEFAULT 'auto',
+      country_code TEXT NOT NULL DEFAULT 'PK',
+      authority_name TEXT NOT NULL DEFAULT 'Central Ruet-e-Hilal Committee Pakistan',
+      timezone TEXT NOT NULL DEFAULT 'Asia/Karachi',
+      maghrib_transition_enabled INTEGER NOT NULL DEFAULT 1,
+      updated_by TEXT NOT NULL DEFAULT '',
+      last_sync_at TEXT,
+      config_version INTEGER NOT NULL DEFAULT 1,
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS hijri_country_settings (
+      country_code TEXT PRIMARY KEY,
+      country_name TEXT NOT NULL,
+      timezone TEXT NOT NULL,
+      city TEXT NOT NULL DEFAULT '',
+      aladhan_country TEXT NOT NULL DEFAULT '',
+      calculation_method INTEGER NOT NULL DEFAULT 1,
+      authority_name TEXT NOT NULL DEFAULT '',
+      mode TEXT NOT NULL DEFAULT 'auto',
+      adjustment_days INTEGER NOT NULL DEFAULT 0 CHECK (adjustment_days BETWEEN -30 AND 30),
+      manual_hijri_day INTEGER,
+      manual_hijri_month_number INTEGER,
+      manual_hijri_month_en TEXT,
+      manual_hijri_month_ar TEXT,
+      manual_hijri_year INTEGER,
+      maghrib_transition_enabled INTEGER NOT NULL DEFAULT 1,
+      cached_gregorian_date TEXT,
+      cached_sunset_time TEXT,
+      cached_maghrib_time TEXT,
+      cached_hijri_day INTEGER,
+      cached_hijri_month_number INTEGER,
+      cached_hijri_month_en TEXT,
+      cached_hijri_month_ar TEXT,
+      cached_hijri_year INTEGER,
+      cached_weekday_ar TEXT,
+      updated_by TEXT NOT NULL DEFAULT '',
+      last_sync_at TEXT,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS hijri_scheduled_changes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      country_code TEXT NOT NULL DEFAULT 'PK',
+      effective_gregorian_date TEXT NOT NULL,
+      end_gregorian_date TEXT,
+      change_type TEXT NOT NULL CHECK (change_type IN ('manual_date', 'adjustment', 'reset_auto')),
+      adjustment_days INTEGER NOT NULL DEFAULT 0 CHECK (adjustment_days BETWEEN -30 AND 30),
+      hijri_day INTEGER,
+      hijri_month_number INTEGER,
+      hijri_month_en TEXT,
+      hijri_month_ar TEXT,
+      hijri_year INTEGER,
+      note TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'active', 'completed', 'cancelled')),
+      created_by TEXT NOT NULL DEFAULT 'admin',
+      applied_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS hijri_date_audit_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      country_code TEXT NOT NULL DEFAULT 'PK',
+      previous_date TEXT NOT NULL DEFAULT '',
+      new_date TEXT NOT NULL DEFAULT '',
+      adjustment_applied INTEGER NOT NULL DEFAULT 0,
+      mode TEXT NOT NULL DEFAULT 'auto',
+      change_source TEXT NOT NULL DEFAULT 'manual',
+      admin_username TEXT NOT NULL DEFAULT 'admin',
+      details TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
     CREATE TABLE IF NOT EXISTS announcements (
@@ -864,6 +1022,90 @@ async function initSqliteSchemaAndSeed(sqliteDb: DatabaseSync, isPersistent: boo
     sqliteDb.exec(`ALTER TABLE announcements ADD COLUMN extended_category TEXT NOT NULL DEFAULT '';`);
   }
 
+  // Upgrade existing SQLite hijri_date_settings table to relax old (-1, 0, 1) CHECK constraint
+  // and add centralized configuration columns while preserving row 1 data.
+  const hijriTableDef = sqliteDb
+    .prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'hijri_date_settings'`)
+    .get() as { sql?: string } | undefined;
+  if (hijriTableDef?.sql && /IN\s*\(\s*-1\s*,\s*0\s*,\s*1\s*\)/i.test(hijriTableDef.sql)) {
+    sqliteDb.exec(`BEGIN;`);
+    try {
+      sqliteDb.exec(`
+        CREATE TABLE hijri_date_settings_new (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          adjustment_days INTEGER NOT NULL DEFAULT 0 CHECK (adjustment_days BETWEEN -30 AND 30),
+          manual_override_enabled INTEGER NOT NULL DEFAULT 0,
+          manual_hijri_day INTEGER,
+          manual_hijri_month_en TEXT,
+          manual_hijri_month_ar TEXT,
+          manual_hijri_year INTEGER,
+          cached_karachi_date TEXT,
+          cached_hijri_day INTEGER,
+          cached_hijri_month_number INTEGER,
+          cached_hijri_month_en TEXT,
+          cached_hijri_month_ar TEXT,
+          cached_hijri_year INTEGER,
+          cached_weekday_ar TEXT,
+          mode TEXT NOT NULL DEFAULT 'auto',
+          country_code TEXT NOT NULL DEFAULT 'PK',
+          authority_name TEXT NOT NULL DEFAULT 'Central Ruet-e-Hilal Committee Pakistan',
+          timezone TEXT NOT NULL DEFAULT 'Asia/Karachi',
+          maghrib_transition_enabled INTEGER NOT NULL DEFAULT 1,
+          updated_by TEXT NOT NULL DEFAULT '',
+          last_sync_at TEXT,
+          config_version INTEGER NOT NULL DEFAULT 1,
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        INSERT INTO hijri_date_settings_new (
+          id, adjustment_days, manual_override_enabled, manual_hijri_day,
+          manual_hijri_month_en, manual_hijri_month_ar, manual_hijri_year,
+          cached_karachi_date, cached_hijri_day, cached_hijri_month_number,
+          cached_hijri_month_en, cached_hijri_month_ar, cached_hijri_year,
+          cached_weekday_ar, updated_at
+        )
+        SELECT
+          id, adjustment_days, manual_override_enabled, manual_hijri_day,
+          manual_hijri_month_en, manual_hijri_month_ar, manual_hijri_year,
+          cached_karachi_date, cached_hijri_day, cached_hijri_month_number,
+          cached_hijri_month_en, cached_hijri_month_ar, cached_hijri_year,
+          cached_weekday_ar, updated_at
+        FROM hijri_date_settings;
+        DROP TABLE hijri_date_settings;
+        ALTER TABLE hijri_date_settings_new RENAME TO hijri_date_settings;
+      `);
+      sqliteDb.exec(`COMMIT;`);
+    } catch (err) {
+      sqliteDb.exec(`ROLLBACK;`);
+      throw err;
+    }
+  } else {
+    const hijriCols = sqliteDb.prepare(`PRAGMA table_info(hijri_date_settings)`).all() as Array<{ name: string }>;
+    if (!hijriCols.some((c) => c.name === 'mode')) {
+      sqliteDb.exec(`ALTER TABLE hijri_date_settings ADD COLUMN mode TEXT NOT NULL DEFAULT 'auto';`);
+    }
+    if (!hijriCols.some((c) => c.name === 'country_code')) {
+      sqliteDb.exec(`ALTER TABLE hijri_date_settings ADD COLUMN country_code TEXT NOT NULL DEFAULT 'PK';`);
+    }
+    if (!hijriCols.some((c) => c.name === 'authority_name')) {
+      sqliteDb.exec(`ALTER TABLE hijri_date_settings ADD COLUMN authority_name TEXT NOT NULL DEFAULT 'Central Ruet-e-Hilal Committee Pakistan';`);
+    }
+    if (!hijriCols.some((c) => c.name === 'timezone')) {
+      sqliteDb.exec(`ALTER TABLE hijri_date_settings ADD COLUMN timezone TEXT NOT NULL DEFAULT 'Asia/Karachi';`);
+    }
+    if (!hijriCols.some((c) => c.name === 'maghrib_transition_enabled')) {
+      sqliteDb.exec(`ALTER TABLE hijri_date_settings ADD COLUMN maghrib_transition_enabled INTEGER NOT NULL DEFAULT 1;`);
+    }
+    if (!hijriCols.some((c) => c.name === 'updated_by')) {
+      sqliteDb.exec(`ALTER TABLE hijri_date_settings ADD COLUMN updated_by TEXT NOT NULL DEFAULT '';`);
+    }
+    if (!hijriCols.some((c) => c.name === 'last_sync_at')) {
+      sqliteDb.exec(`ALTER TABLE hijri_date_settings ADD COLUMN last_sync_at TEXT;`);
+    }
+    if (!hijriCols.some((c) => c.name === 'config_version')) {
+      sqliteDb.exec(`ALTER TABLE hijri_date_settings ADD COLUMN config_version INTEGER NOT NULL DEFAULT 1;`);
+    }
+  }
+
   const client = wrapSqliteDb(sqliteDb, isPersistent);
   await seedInitialData(client);
   return client;
@@ -876,6 +1118,85 @@ async function seedInitialData(db: DbClient): Promise<void> {
   await db.run(`INSERT INTO qaza_settings (id) VALUES (1) ON CONFLICT DO NOTHING`);
   await db.run(`INSERT INTO ramadan_settings (id) VALUES (1) ON CONFLICT DO NOTHING`);
   await db.run(`INSERT INTO mosque_info (id) VALUES (1) ON CONFLICT DO NOTHING`);
+
+  // Seed per-country Islamic date defaults once; never overwrite saved Admin Panel values.
+  const existingLegacyHijri = await db.get<{
+    adjustment_days: number;
+    manual_override_enabled: number;
+    manual_hijri_day: number | null;
+    manual_hijri_month_en: string | null;
+    manual_hijri_month_ar: string | null;
+    manual_hijri_year: number | null;
+    cached_karachi_date: string | null;
+    cached_hijri_day: number | null;
+    cached_hijri_month_number: number | null;
+    cached_hijri_month_en: string | null;
+    cached_hijri_month_ar: string | null;
+    cached_hijri_year: number | null;
+    cached_weekday_ar: string | null;
+  }>(`SELECT * FROM hijri_date_settings WHERE id = 1`);
+
+  for (const profile of SUPPORTED_COUNTRIES) {
+    const isPk = profile.code === 'PK';
+    const legacyMode =
+      isPk && existingLegacyHijri
+        ? Number(existingLegacyHijri.manual_override_enabled) === 1
+          ? 'manual'
+          : Number(existingLegacyHijri.adjustment_days || 0) !== 0
+            ? 'adjustment'
+            : DEFAULT_ISLAMIC_DATE_CONFIG.calculationMode
+        : 'auto';
+    const initialAdj =
+      isPk && existingLegacyHijri
+        ? Number(existingLegacyHijri.adjustment_days || 0)
+        : profile.defaultAdjustmentDays;
+    const initialManual =
+      isPk && existingLegacyHijri && Number(existingLegacyHijri.manual_override_enabled) === 1
+        ? {
+            day: existingLegacyHijri.manual_hijri_day,
+            monthEn: existingLegacyHijri.manual_hijri_month_en,
+            monthAr: existingLegacyHijri.manual_hijri_month_ar,
+            year: existingLegacyHijri.manual_hijri_year,
+          }
+        : isPk && DEFAULT_ISLAMIC_DATE_CONFIG.manualHijriDate
+          ? DEFAULT_ISLAMIC_DATE_CONFIG.manualHijriDate
+          : null;
+
+    await db.run(
+      `INSERT INTO hijri_country_settings (
+         country_code, country_name, timezone, city, aladhan_country,
+         calculation_method, authority_name, mode, adjustment_days,
+         manual_hijri_day, manual_hijri_month_en, manual_hijri_month_ar, manual_hijri_year,
+         maghrib_transition_enabled,
+         cached_gregorian_date, cached_hijri_day, cached_hijri_month_number,
+         cached_hijri_month_en, cached_hijri_month_ar, cached_hijri_year, cached_weekday_ar
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(country_code) DO NOTHING`,
+      profile.code,
+      profile.nameEn,
+      isPk ? DEFAULT_ISLAMIC_DATE_CONFIG.defaultTimezone : profile.timezone,
+      profile.defaultCity,
+      profile.aladhanCountry,
+      profile.calculationMethod,
+      isPk ? DEFAULT_ISLAMIC_DATE_CONFIG.dateAuthority : profile.defaultAuthority,
+      legacyMode,
+      initialAdj,
+      initialManual?.day ?? null,
+      initialManual?.monthEn ?? null,
+      initialManual?.monthAr ?? null,
+      initialManual?.year ?? null,
+      (isPk ? DEFAULT_ISLAMIC_DATE_CONFIG.maghribTransitionEnabled : profile.defaultMaghribTransition)
+        ? 1
+        : 0,
+      isPk ? existingLegacyHijri?.cached_karachi_date ?? null : null,
+      isPk ? existingLegacyHijri?.cached_hijri_day ?? null : null,
+      isPk ? existingLegacyHijri?.cached_hijri_month_number ?? null : null,
+      isPk ? existingLegacyHijri?.cached_hijri_month_en ?? null : null,
+      isPk ? existingLegacyHijri?.cached_hijri_month_ar ?? null : null,
+      isPk ? existingLegacyHijri?.cached_hijri_year ?? null : null,
+      isPk ? existingLegacyHijri?.cached_weekday_ar ?? null : null,
+    );
+  }
 
   await db.run(
     `UPDATE mosque_settings SET jumuah_time = '13:30', jumuah_show_all_week = 1 WHERE id = 1 AND (jumuah_time IS NULL OR jumuah_time = '')`,

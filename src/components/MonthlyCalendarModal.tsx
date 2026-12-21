@@ -42,7 +42,7 @@ export const MonthlyCalendarModal: React.FC<MonthlyCalendarModalProps> = ({
     let cancelled = false;
     setLoading(true);
     setError('');
-    fetch(`/api/timetable/month?year=${year}&month=${month}`)
+    fetch(`/api/timetable/month?year=${year}&month=${month}&_t=${Date.now()}`, { cache: 'no-store' })
       .then((res) => {
         if (!res.ok) throw new Error('Unable to load monthly prayer calendar');
         return res.json();

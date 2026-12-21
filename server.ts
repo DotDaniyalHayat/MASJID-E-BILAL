@@ -5,14 +5,16 @@ import express from 'express';
 import { fetchAndCacheKarachiDailyData } from './server/aladhan.ts';
 import { createApiApp } from './server/app.ts';
 import { getDb } from './server/db.ts';
+import { applyDueScheduledChanges } from './server/hijriService.ts';
 
 const PORT = Number(process.env.PORT || 3000);
 
 async function startServer() {
   const app = createApiApp();
 
-  // Ensure DB is initialized on startup and warm Karachi AlAdhan cache
+  // Ensure DB is initialized on startup, apply due scheduled Hijri changes, and warm Karachi AlAdhan cache
   const db = await getDb();
+  applyDueScheduledChanges(db).catch(() => {});
   fetchAndCacheKarachiDailyData(db, false).catch(() => {});
 
   const httpServer = http.createServer(app);

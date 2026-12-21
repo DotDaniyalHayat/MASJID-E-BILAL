@@ -1,5 +1,6 @@
 import { fetchAndCacheKarachiDailyData, getKarachiDateInfo } from './aladhan.ts';
 import { getDb, getScheduleMeta } from './db.ts';
+import { resolveCountryHijri } from './hijriService.ts';
 import {
   addMinutesTo24Time,
   formatTime24To12,
@@ -400,10 +401,11 @@ export async function buildTodayTimetablePayload(forceRefreshApi = false) {
     note_ur: string;
   }>(`SELECT * FROM eid_prayer WHERE id = 1`))!;
 
-  const hijriSettings = (await db.get<{
-    adjustment_days: number;
-    manual_override_enabled: number;
-  }>(`SELECT adjustment_days, manual_override_enabled FROM hijri_date_settings WHERE id = 1`))!;
+  const resolvedHijri = await resolveCountryHijri(db, 'PK', {
+    forceRefresh: forceRefreshApi,
+    maghribOverride24: maghrib24 || undefined,
+    lockTvPakistan: true,
+  });
 
   const isFriday = karachi.weekdayIndex === 5;
   const bayan24 = (settings.jumuah_bayan_time || '12:30').trim();
@@ -428,9 +430,28 @@ export async function buildTodayTimetablePayload(forceRefreshApi = false) {
       formattedGregorianUr: karachi.formattedDateUr,
       serverEpochMs: Date.now(),
       hijri: {
-        ...aladhan.hijri,
-        adjustmentDays: hijriSettings.adjustment_days,
-        manualOverrideEnabled: Number(hijriSettings.manual_override_enabled) === 1,
+        day: resolvedHijri.day,
+        monthNumber: resolvedHijri.monthNumber,
+        monthEn: resolvedHijri.monthEn,
+        monthAr: resolvedHijri.monthAr,
+        year: resolvedHijri.year,
+        weekdayAr: resolvedHijri.weekdayAr,
+        source: resolvedHijri.source,
+        adjustmentDays: resolvedHijri.adjustmentDays,
+        manualOverrideEnabled: resolvedHijri.manualOverrideEnabled,
+        mode: resolvedHijri.mode,
+        countryCode: resolvedHijri.countryCode,
+        countryName: resolvedHijri.countryName,
+        authorityName: resolvedHijri.authorityName,
+        timezone: resolvedHijri.timezone,
+        maghribTransitionEnabled: resolvedHijri.maghribTransitionEnabled,
+        afterMaghrib: resolvedHijri.afterMaghrib,
+        maghribTime24: resolvedHijri.maghribTime24,
+        scheduledChangeActive: resolvedHijri.scheduledChangeActive,
+        scheduledChangeLabel: resolvedHijri.scheduledChangeLabel,
+        configVersion: resolvedHijri.configVersion,
+        lastUpdatedAt: resolvedHijri.lastUpdatedAt,
+        autoCalculated: resolvedHijri.autoCalculated,
       },
     },
     prayers,
