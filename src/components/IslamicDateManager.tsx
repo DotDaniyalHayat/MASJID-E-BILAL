@@ -20,6 +20,7 @@ import {
 import {
   HIJRI_MONTHS,
   SUPPORTED_COUNTRIES,
+  applyHijriDayOffset,
   getCountryProfile,
   getHijriMonthByNumber,
   type HijriMode,
@@ -645,11 +646,13 @@ export const IslamicDateManager: React.FC<IslamicDateManagerProps> = ({
                 <Sun className="w-3.5 h-3.5 text-amber-600" />
               )}
               <span>
-                {activeDisplay?.maghribTransitionEnabled
-                  ? activeDisplay?.afterMaghrib
-                    ? `After Maghrib (${activeDisplay.maghribTime24}) — Rolled over to next Islamic day`
-                    : `Before Maghrib (${activeDisplay.maghribTime24}) — Current Islamic day active`
-                  : 'Maghrib rollover disabled (follows Gregorian date boundary)'}
+                {activeDisplay?.mode === 'manual'
+                  ? 'Manual date locked — stays exact until disabled or replaced by a schedule'
+                  : activeDisplay?.maghribTransitionEnabled
+                    ? activeDisplay?.afterMaghrib
+                      ? `After Maghrib (${activeDisplay.maghribTime24}) — Rolled over to next Islamic day`
+                      : `Before Maghrib (${activeDisplay.maghribTime24}) — Current Islamic day active`
+                    : 'Maghrib rollover disabled (follows Gregorian date boundary)'}
               </span>
             </div>
           </div>
@@ -807,42 +810,111 @@ export const IslamicDateManager: React.FC<IslamicDateManagerProps> = ({
 
         {/* Date Adjustment Controls (shown for auto/adjustment modes) */}
         {mode !== 'manual' && (
-          <div className="space-y-3 pt-3 border-t border-[#1746B5]/10">
-            <div className="text-xs font-bold uppercase tracking-wider text-[#0B1F45]/75">
-              Date Adjustment Controls (-30 to +30 Days)
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {[-3, -2, -1, 0, 1, 2, 3].map((val) => (
-                <button
-                  key={val}
-                  type="button"
-                  onClick={() => handleQuickAdjustment(val)}
-                  className={`min-h-[42px] px-4 rounded-xl text-sm font-semibold border cursor-pointer transition-colors ${
-                    adjustmentDays === val
-                      ? 'bg-[#1746B5] text-white border-[#1746B5]'
-                      : 'bg-[#F8FBFF] text-[#0B1F45] border-[#1746B5]/20 hover:bg-[#DBEAFE]/60'
-                  }`}
-                >
-                  {val === 0 ? '0 (Auto)' : val > 0 ? `+${val}` : `${val}`}
-                </button>
-              ))}
-              <div className="flex items-center gap-2 ml-0 sm:ml-2">
-                <label className="text-xs font-semibold text-[#0B1F45]">Custom:</label>
-                <input
-                  type="number"
-                  min={-30}
-                  max={30}
-                  value={customAdjInput}
-                  onChange={(e) => handleCustomAdjChange(e.target.value)}
-                  className="w-24 min-h-[42px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm font-semibold text-[#0B1F45]"
-                />
-                <span className="text-xs text-[#0B1F45]/60">days</span>
+          <div className="space-y-4 pt-3 border-t border-[#1746B5]/10">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-bold uppercase tracking-wider text-[#0B1F45]/80">
+                Date Adjustment Controls (-30 to +30 Days)
+              </div>
+              <div className="text-xs text-[#1746B5] font-semibold">
+                Current Applied Offset: {adjustmentDays > 0 ? `+${adjustmentDays}` : adjustmentDays} day(s)
               </div>
             </div>
-            <p className="text-xs text-[#0B1F45]/60">
-              Example: If automatic date is 10 Rajab, setting <strong>-1</strong> displays{' '}
-              <strong>9 Rajab</strong>; setting <strong>+2</strong> displays <strong>12 Rajab</strong>.
-            </p>
+
+            {/* Quick action buttons matching exact prompt specifications */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+              {[
+                { val: -1, label: 'Previous Day (-1)' },
+                { val: 1, label: 'Next Day (+1)' },
+                { val: -2, label: 'Backward 2 Days (-2)' },
+                { val: 2, label: 'Forward 2 Days (+2)' },
+                { val: -3, label: 'Backward 3 Days (-3)' },
+                { val: 3, label: 'Forward 3 Days (+3)' },
+                { val: 0, label: 'Reset to Auto (0)' },
+              ].map(({ val, label }) => {
+                const isSelected = adjustmentDays === val;
+                return (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => handleQuickAdjustment(val)}
+                    className={`min-h-[46px] px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer transition-all flex flex-col items-center justify-center text-center ${
+                      isSelected
+                        ? 'bg-[#1746B5] text-white border-[#1746B5] shadow-md ring-2 ring-[#93C5FD]/40'
+                        : 'bg-[#F8FBFF] text-[#0B1F45] border-[#1746B5]/20 hover:bg-[#DBEAFE]/70 hover:border-[#2563EB]/40'
+                    }`}
+                  >
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Custom Adjustment with Stepper & Dynamic Calculation Preview */}
+            <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-[#F8FBFF] border border-[#1746B5]/15">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-[#0B1F45]">Custom Adjustment:</span>
+                <div className="inline-flex items-center rounded-xl border border-[#1746B5]/30 bg-white overflow-hidden shadow-inner">
+                  <button
+                    type="button"
+                    onClick={() => handleQuickAdjustment(Math.max(-30, adjustmentDays - 1))}
+                    disabled={adjustmentDays <= -30}
+                    className="w-10 h-10 flex items-center justify-center font-bold text-[#1746B5] hover:bg-[#DBEAFE] disabled:opacity-40 cursor-pointer text-base"
+                    title="Subtract 1 day"
+                  >
+                    −
+                  </button>
+                  <input
+                    type="number"
+                    min={-30}
+                    max={30}
+                    value={customAdjInput}
+                    onChange={(e) => handleCustomAdjChange(e.target.value)}
+                    className="w-16 h-10 text-center font-mono-tabular font-bold text-sm text-[#0B1F45] focus:outline-none border-x border-[#1746B5]/20"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleQuickAdjustment(Math.min(30, adjustmentDays + 1))}
+                    disabled={adjustmentDays >= 30}
+                    className="w-10 h-10 flex items-center justify-center font-bold text-[#1746B5] hover:bg-[#DBEAFE] disabled:opacity-40 cursor-pointer text-base"
+                    title="Add 1 day"
+                  >
+                    +
+                  </button>
+                </div>
+                <span className="text-xs text-[#0B1F45]/60">days</span>
+              </div>
+
+              {/* Dynamic live calculation result */}
+              {current?.autoCalculated && (
+                <div className="text-xs text-[#0B1F45]/85 bg-white px-3.5 py-2 rounded-lg border border-[#1746B5]/15 flex items-center gap-1.5 flex-wrap">
+                  <span className="font-semibold text-[#1746B5]">Live Calculation:</span>
+                  <span>
+                    Auto <strong>{current.autoCalculated.day} {current.autoCalculated.monthEn}</strong>
+                    {adjustmentDays !== 0 ? (
+                      <>
+                        {' '}+ ({adjustmentDays > 0 ? `+${adjustmentDays}` : adjustmentDays}d) →{' '}
+                        <strong className="text-[#103A8C]">
+                          {applyHijriDayOffset(current.autoCalculated, adjustmentDays).day}{' '}
+                          {applyHijriDayOffset(current.autoCalculated, adjustmentDays).monthEn}{' '}
+                          {applyHijriDayOffset(current.autoCalculated, adjustmentDays).year} AH
+                        </strong>
+                      </>
+                    ) : (
+                      ' (No offset applied)'
+                    )}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="text-[11px] text-[#0B1F45]/70 bg-blue-50/70 border border-blue-100 rounded-lg p-2.5 space-y-1">
+              <div>
+                <strong>Adjustment Rule:</strong> The configured day adjustment applies consistently wherever {countryProfile.nameEn}&apos;s Hijri date is displayed across the website.
+              </div>
+              <div>
+                Example: If the automatically calculated date is <strong>10 Rajab</strong>, setting adjustment to <strong>-1</strong> displays <strong>9 Rajab</strong>; setting <strong>+1</strong> displays <strong>11 Rajab</strong>; setting <strong>+2</strong> displays <strong>12 Rajab</strong>.
+              </div>
+            </div>
           </div>
         )}
 
@@ -852,6 +924,11 @@ export const IslamicDateManager: React.FC<IslamicDateManagerProps> = ({
             <div className="text-xs font-bold uppercase tracking-wider text-amber-800">
               Manual Hijri Date Override
             </div>
+            <p className="text-[11px] text-amber-900/85 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+              While Manual Date Mode is active, the exact date below remains displayed across all
+              connected devices and is not overwritten by automatic API refreshes or Maghrib
+              rollover until you switch back to Automatic Mode or a scheduled change executes.
+            </p>
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-[#0B1F45] mb-1">

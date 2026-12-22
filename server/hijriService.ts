@@ -739,7 +739,7 @@ export function computeResolvedFromConfig(params: {
       monthAr: params.manualDate.monthAr || mInfo.ar,
       year: Number(params.manualDate.year),
     };
-    displayed = maghribDelta ? applyHijriDayOffset(manualBase, maghribDelta) : manualBase;
+    displayed = manualBase;
     source = 'manual';
   } else {
     const adj =
@@ -810,8 +810,23 @@ export async function resolveCountryHijri(
       ? options.maghribOverride24
       : base.maghrib24;
 
+  const isAdminConfigured = Boolean(row.updated_by && row.updated_by !== 'system-seed');
+  const isDefaultCountry = code === DEFAULT_ISLAMIC_DATE_CONFIG.defaultCountry;
+
+  const effectiveMode: HijriMode = isAdminConfigured
+    ? (['auto', 'adjustment', 'manual'].includes(row.mode) ? row.mode : 'auto')
+    : isDefaultCountry && DEFAULT_ISLAMIC_DATE_CONFIG.calculationMode !== 'auto'
+      ? DEFAULT_ISLAMIC_DATE_CONFIG.calculationMode
+      : (['auto', 'adjustment', 'manual'].includes(row.mode) ? row.mode : 'auto');
+
+  const effectiveAdj: number = isAdminConfigured
+    ? Number(row.adjustment_days || 0)
+    : isDefaultCountry && DEFAULT_ISLAMIC_DATE_CONFIG.hijriAdjustmentDays !== 0
+      ? DEFAULT_ISLAMIC_DATE_CONFIG.hijriAdjustmentDays
+      : Number(row.adjustment_days || 0);
+
   const manualDate =
-    row.mode === 'manual' && row.manual_hijri_day && row.manual_hijri_year
+    effectiveMode === 'manual' && row.manual_hijri_day && row.manual_hijri_year
       ? {
           day: Number(row.manual_hijri_day),
           monthNumber:
@@ -822,15 +837,23 @@ export async function resolveCountryHijri(
           monthAr: row.manual_hijri_month_ar || '',
           year: Number(row.manual_hijri_year),
         }
-      : null;
+      : effectiveMode === 'manual' && isDefaultCountry && DEFAULT_ISLAMIC_DATE_CONFIG.manualHijriDate
+        ? {
+            day: DEFAULT_ISLAMIC_DATE_CONFIG.manualHijriDate.day,
+            monthNumber: DEFAULT_ISLAMIC_DATE_CONFIG.manualHijriDate.monthNumber,
+            monthEn: DEFAULT_ISLAMIC_DATE_CONFIG.manualHijriDate.monthEn,
+            monthAr: DEFAULT_ISLAMIC_DATE_CONFIG.manualHijriDate.monthAr,
+            year: DEFAULT_ISLAMIC_DATE_CONFIG.manualHijriDate.year,
+          }
+        : null;
 
   return computeResolvedFromConfig({
     countryCode: code,
     countryName: row.country_name || profile.nameEn,
     authorityName: row.authority_name || profile.defaultAuthority,
     timezone: validateSafeTimezone(row.timezone, profile.timezone),
-    mode: (['auto', 'adjustment', 'manual'].includes(row.mode) ? row.mode : 'auto') as HijriMode,
-    adjustmentDays: Number(row.adjustment_days || 0),
+    mode: effectiveMode,
+    adjustmentDays: effectiveAdj,
     manualDate,
     maghribTransitionEnabled: Number(row.maghrib_transition_enabled) === 1,
     autoDate: base.autoDate,

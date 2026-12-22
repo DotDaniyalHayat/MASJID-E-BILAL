@@ -20,7 +20,11 @@ import {
 } from 'lucide-react';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { usePWAInstall } from '../hooks/usePWAInstall';
-import { SUPPORTED_COUNTRIES, type SupportedCountryCode } from '../config/islamic-date-config';
+import {
+  SUPPORTED_COUNTRIES,
+  isTimeAfterMaghrib,
+  type SupportedCountryCode,
+} from '../config/islamic-date-config';
 import type { AppRoute, Language, TimetablePayload } from '../types/timetable';
 import type { ShareCardPayload } from './ShareCardModal';
 import { COPY, MONTH_NAMES_EN, MONTH_NAMES_UR } from '../utils/i18n';
@@ -206,13 +210,24 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
   const [visitorCountry, setVisitorCountry] = useState<SupportedCountryCode>('PK');
   const [visitorHijri, setVisitorHijri] = useState<TimetablePayload['date']['hijri'] | null>(null);
 
+  const visitorMaghribFlipped = useMemo(() => {
+    if (visitorCountry === 'PK' || !visitorHijri?.maghribTransitionEnabled) return false;
+    return isTimeAfterMaghrib(
+      new Date(),
+      visitorHijri.timezone || 'UTC',
+      visitorHijri.maghribTime24,
+    );
+  }, [visitorCountry, visitorHijri?.maghribTransitionEnabled, visitorHijri?.timezone, visitorHijri?.maghribTime24, minuteClock]);
+
   useEffect(() => {
     if (visitorCountry === 'PK') {
       setVisitorHijri(null);
       return;
     }
     let cancelled = false;
-    fetch(`/api/hijri/current?country=${visitorCountry}&_t=${Date.now()}`, { cache: 'no-store' })
+    fetch(`/api/hijri/current?country=${encodeURIComponent(visitorCountry)}&_t=${Date.now()}`, {
+      cache: 'no-store',
+    })
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
         if (!cancelled && json && json.day) {
@@ -223,7 +238,12 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [visitorCountry, data?.date?.hijri?.configVersion, data?.date?.hijri?.afterMaghrib]);
+  }, [
+    visitorCountry,
+    data?.date?.hijri?.configVersion,
+    data?.date?.hijri?.afterMaghrib,
+    visitorMaghribFlipped,
+  ]);
 
   const displayedHijri =
     visitorCountry !== 'PK' && visitorHijri ? visitorHijri : data?.date?.hijri;

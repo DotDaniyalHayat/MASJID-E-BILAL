@@ -86,7 +86,7 @@
       ]
     },
     {
-      "source": "/api/(admin|health|notifications|timetable|schedule|platform)/(.*)",
+      "source": "/api/(admin|health|notifications|timetable|schedule|platform|hijri|cron)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
@@ -152,7 +152,7 @@
   "crons": [
     {
       "path": "/api/cron/hijri-schedule",
-      "schedule": "0 * * * *"
+      "schedule": "0 0 * * *"
     }
   ]
 }

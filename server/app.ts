@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import crypto from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import {
   fetchAndCacheKarachiDailyData,
@@ -17,6 +18,7 @@ import {
   setSessionCookie,
 } from './auth.ts';
 import {
+  IS_SERVERLESS,
   createScheduleBackup,
   getDb,
   getEnvAdminConfig,
@@ -301,9 +303,17 @@ export function createApiApp(): express.Express {
   const handleCronHijriSchedule = asyncHandler(async (req, res) => {
     setNoStoreHeaders(res);
     const configuredSecret = (process.env.CRON_SECRET || '').trim();
-    if (configuredSecret) {
+    if (!configuredSecret) {
+      if (IS_SERVERLESS) {
+        res.status(503).json({ error: 'CRON_SECRET is not configured on the server' });
+        return;
+      }
+    } else {
       const auth = String(req.headers.authorization || '').trim();
-      if (auth !== `Bearer ${configuredSecret}`) {
+      const expected = `Bearer ${configuredSecret}`;
+      const authBuf = Buffer.from(auth, 'utf8');
+      const expectedBuf = Buffer.from(expected, 'utf8');
+      if (authBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(authBuf, expectedBuf)) {
         res.status(401).json({ error: 'Unauthorized cron request' });
         return;
       }
@@ -513,9 +523,6 @@ export function createApiApp(): express.Express {
           karachi_country: 'Pakistan',
           calculation_method: 1,
         };
-        const hijriAdj = await db.get<{ adjustment_days: number }>(
-          `SELECT adjustment_days FROM hijri_date_settings WHERE id = 1`,
-        );
         const scheduleRows = await db.all<ScheduleRow>(
           `SELECT id, month, day, fajr, asr, isha, is_default_pdf FROM prayer_schedule ORDER BY month ASC, day ASC`,
         );
@@ -592,17 +599,33 @@ export function createApiApp(): express.Express {
               : null;
 
           const isTodayPk = dateIso === pkHijri.localGregorianDate;
-          const displayHijriDay = isTodayPk
-            ? String(pkHijri.day)
-            : shiftedHijri
-              ? String(shiftedHijri.day)
-              : '';
-          const displayHijriMonthEn = isTodayPk
-            ? pkHijri.monthEn
-            : shiftedHijri?.monthEn || '';
-          const displayHijriMonthAr = isTodayPk
-            ? pkHijri.monthAr
-            : shiftedHijri?.monthAr || '';
+          const [pkY, pkM, pkD] = pkHijri.localGregorianDate.split('-').map(Number);
+          const dayDiffFromToday =
+            pkY && pkM && pkD
+              ? Math.round(
+                  (Date.UTC(year, month - 1, d) - Date.UTC(pkY, pkM - 1, pkD)) / 86_400_000,
+                )
+              : 0;
+          const manualShifted =
+            pkHijri.mode === 'manual' && Math.abs(dayDiffFromToday) <= 35
+              ? applyHijriDayOffset(
+                  {
+                    day: pkHijri.day,
+                    monthNumber: pkHijri.monthNumber,
+                    monthEn: pkHijri.monthEn,
+                    monthAr: pkHijri.monthAr,
+                    year: pkHijri.year,
+                  },
+                  dayDiffFromToday,
+                )
+              : null;
+
+          const resolvedDayObj = isTodayPk
+            ? pkHijri
+            : manualShifted || shiftedHijri;
+          const displayHijriDay = resolvedDayObj ? String(resolvedDayObj.day) : '';
+          const displayHijriMonthEn = resolvedDayObj?.monthEn || '';
+          const displayHijriMonthAr = resolvedDayObj?.monthAr || '';
 
           days.push({
             dateIso,
@@ -1721,19 +1744,36 @@ export function createApiApp(): express.Express {
         return;
       }
 
-      const manualDate =
-        effectiveMode === 'manual' && manualHijriDay && manualHijriYear
-          ? {
-              day: Number(manualHijriDay),
-              monthNumber:
-                Number(manualHijriMonthNumber || 0) ||
-                getHijriMonthByEnglishName(manualHijriMonthEn)?.number ||
-                1,
-              monthEn: String(manualHijriMonthEn || '').trim(),
-              monthAr: String(manualHijriMonthAr || '').trim(),
-              year: Number(manualHijriYear),
-            }
-          : null;
+      let manualDate: {
+        day: number;
+        monthNumber: number;
+        monthEn: string;
+        monthAr: string;
+        year: number;
+      } | null = null;
+
+      if (effectiveMode === 'manual') {
+        const d = Number(manualHijriDay);
+        const y = Number(manualHijriYear);
+        if (!Number.isInteger(d) || d < 1 || d > 30) {
+          res.status(400).json({ error: 'Manual Hijri day must be between 1 and 30.' });
+          return;
+        }
+        if (!Number.isInteger(y) || y < 1300 || y > 1600) {
+          res.status(400).json({ error: 'Manual Hijri year must be between 1300 and 1600.' });
+          return;
+        }
+        manualDate = {
+          day: d,
+          monthNumber:
+            Number(manualHijriMonthNumber || 0) ||
+            getHijriMonthByEnglishName(manualHijriMonthEn)?.number ||
+            1,
+          monthEn: String(manualHijriMonthEn || '').trim(),
+          monthAr: String(manualHijriMonthAr || '').trim(),
+          year: y,
+        };
+      }
 
       const preview = computeResolvedFromConfig({
         countryCode: code,

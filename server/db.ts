@@ -1424,6 +1424,11 @@ export async function getDb(): Promise<DbClient> {
         globalThis.__masjidDbClient = pgClient;
         return pgClient;
       } catch (pgErr) {
+        if (globalThis.__masjidPgPool) {
+          const failedPool = globalThis.__masjidPgPool;
+          globalThis.__masjidPgPool = undefined;
+          failedPool.end().catch(() => {});
+        }
         console.warn(
           '[AI Studio] PostgreSQL connection failed, falling back to local SQLite database:',
           pgErr,
