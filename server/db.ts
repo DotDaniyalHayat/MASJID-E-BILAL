@@ -1405,23 +1405,30 @@ export async function getDb(): Promise<DbClient> {
   const initPromise = (async (): Promise<DbClient> => {
     const pgUrl = getPostgresConnectionString();
     if (pgUrl) {
-      const { Pool } = await import('pg');
-      const poolConfig = buildPostgresPoolConfig(pgUrl);
+      try {
+        const { Pool } = await import('pg');
+        const poolConfig = buildPostgresPoolConfig(pgUrl);
 
-      const pool =
-        globalThis.__masjidPgPool ||
-        new Pool({
-          ...poolConfig,
-          max: 5,
-          idleTimeoutMillis: 20_000,
-          connectionTimeoutMillis: 10_000,
-        });
-      globalThis.__masjidPgPool = pool;
+        const pool =
+          globalThis.__masjidPgPool ||
+          new Pool({
+            ...poolConfig,
+            max: 5,
+            idleTimeoutMillis: 20_000,
+            connectionTimeoutMillis: 5_000,
+          });
+        globalThis.__masjidPgPool = pool;
 
-      const pgClient = wrapPgQueryable(pool);
-      await initPostgresSchemaAndSeed(pgClient);
-      globalThis.__masjidDbClient = pgClient;
-      return pgClient;
+        const pgClient = wrapPgQueryable(pool);
+        await initPostgresSchemaAndSeed(pgClient);
+        globalThis.__masjidDbClient = pgClient;
+        return pgClient;
+      } catch (pgErr) {
+        console.warn(
+          '[AI Studio] PostgreSQL connection failed, falling back to local SQLite database:',
+          pgErr,
+        );
+      }
     }
 
     // Fallback to SQLite (persistent local file on dev/AI Studio; ephemeral /tmp on Vercel without DATABASE_URL)
