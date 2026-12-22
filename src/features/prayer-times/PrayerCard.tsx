@@ -1,5 +1,5 @@
 import React from 'react';
-import { SunSpotLayer, type AtmospherePhase } from '../atmosphere';
+import { SunSpotLayer, type AtmospherePhase } from '../../atmosphere';
 
 export type PrayerCardSize = 'tv' | 'desktop' | 'mobile-grid' | 'mobile-featured';
 

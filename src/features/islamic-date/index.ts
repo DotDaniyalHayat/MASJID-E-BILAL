@@ -1,0 +1,1 @@
+export { IslamicDateManager } from './IslamicDateManager';

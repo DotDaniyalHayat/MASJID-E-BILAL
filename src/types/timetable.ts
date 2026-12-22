@@ -326,5 +326,7 @@ export type AppRoute =
   | 'community'
   | 'display'
   | 'admin'
+  | 'privacy'
+  | 'terms'
   | 'notfound';
 

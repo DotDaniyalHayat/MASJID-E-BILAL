@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
-import type { Language, MonthlyCalendarDay } from '../types/timetable';
-import { COPY, MONTH_NAMES_EN, MONTH_NAMES_UR } from '../utils/i18n';
-import { getKarachiNow } from '../utils/karachiClock';
+import type { Language, MonthlyCalendarDay } from '../../types/timetable';
+import { COPY, MONTH_NAMES_EN, MONTH_NAMES_UR } from '../../utils/i18n';
+import { getKarachiNow } from '../../utils/karachiClock';
 
 interface MonthlyCalendarModalProps {
   open: boolean;
@@ -183,7 +183,7 @@ export const MonthlyCalendarModal: React.FC<MonthlyCalendarModalProps> = ({
                           ? isUrdu && d.hijriMonthAr
                             ? `${d.hijriDay} ${d.hijriMonthAr}`
                             : `${d.hijriDay} ${d.hijriMonthEn}`
-                          : '—'}
+                          : '-'}
                       </td>
                       <td className="py-2.5 px-3 font-mono-tabular text-white whitespace-nowrap" dir="ltr">
                         {showAzan ? d.fajrAzan : d.fajrJamaat}

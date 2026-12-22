@@ -34,14 +34,14 @@ import {
   setupInitialAdmin,
   type LoginDiagnosticEntry,
   type SessionStatus,
-} from '../services/authService';
-import type { AnnouncementItem, AnnualScheduleRow, TimetablePayload } from '../types/timetable';
-import { MONTH_NAMES_EN } from '../utils/i18n';
-import { formatTime24To12Client } from '../utils/karachiClock';
+} from '../../services/authService';
+import type { AnnouncementItem, AnnualScheduleRow, TimetablePayload } from '../../types/timetable';
+import { MONTH_NAMES_EN } from '../../utils/i18n';
+import { formatTime24To12Client } from '../../utils/karachiClock';
 import { AdminPlatformTabs } from './AdminPlatformTabs';
 import { AnnualScheduleManager } from './AnnualScheduleManager';
-import { IslamicDateManager } from './IslamicDateManager';
-import { MosqueEmblem } from './MosqueEmblem';
+import { IslamicDateManager } from '../islamic-date/IslamicDateManager';
+import { MosqueEmblem } from '../../components/common/MosqueEmblem';
 
 interface AdminPanelProps {
   onBackToSite: () => void;
@@ -962,7 +962,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                         : 'Awaiting Sync'}
                 </div>
                 <div className="text-xs text-[#0B1F45]/65 font-mono-tabular">
-                  Sunset: {overview.timetable.maghribMeta.sunsetTime12 || '—'} · Offset:{' '}
+                  Sunset: {overview.timetable.maghribMeta.sunsetTime12 || '-'} · Offset:{' '}
                   {overview.settings.maghrib_offset_minutes} min
                 </div>
               </div>
@@ -1107,7 +1107,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
               <div>
                 <div className="text-xs text-[#0B1F45]/60">Displayed Maghrib Jamaat</div>
                 <div className="font-mono-tabular text-lg font-bold text-[#2563EB]">
-                  {overview.timetable.maghribMeta.jamaatTime12 || '—'}
+                  {overview.timetable.maghribMeta.jamaatTime12 || '-'}
                 </div>
               </div>
             </div>
@@ -1241,13 +1241,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                 <div>
                   <div className="text-[#0B1F45]/60">Last API Sync</div>
                   <div className="font-mono-tabular font-semibold text-[#1746B5] mt-0.5">
-                    {overview.timetable.qazaConfig.astronomicalFetchedAt || '—'}
+                    {overview.timetable.qazaConfig.astronomicalFetchedAt || '-'}
                   </div>
                 </div>
                 <div>
                   <div className="text-[#0B1F45]/60">Qaza Config Updated</div>
                   <div className="font-mono-tabular font-semibold text-[#1746B5] mt-0.5">
-                    {overview.qazaSettings?.updated_at || overview.timetable.qazaConfig.updatedAt || '—'}
+                    {overview.qazaSettings?.updated_at || overview.timetable.qazaConfig.updatedAt || '-'}
                   </div>
                 </div>
               </div>
@@ -1324,7 +1324,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                       className="w-full min-h-[44px] rounded-xl border border-[#1746B5]/25 bg-[#F8FBFF] px-3 text-sm text-[#0B1F45]"
                     >
                       <option value="subh_sadiq">
-                        Subh Sadiq (Next Fajr Start — Hanafi Qaza Boundary)
+                        Subh Sadiq (Next Fajr Start, Hanafi Qaza Boundary)
                       </option>
                       <option value="islamic_midnight">
                         Islamic Midnight (Half-night Preferred Window)
@@ -1425,7 +1425,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                   >
                     <div className="text-[11px] text-[#0B1F45]/60">{item.label}</div>
                     <div className="font-mono-tabular text-sm font-semibold text-[#1746B5] mt-0.5">
-                      {item.val || '—'}
+                      {item.val || '-'}
                     </div>
                   </div>
                 ))}
@@ -1472,8 +1472,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite, onDataUpda
                       </div>
                       <div className="text-xs text-[#0B1F45]/70 flex flex-wrap gap-x-3 gap-y-0.5 font-mono-tabular">
                         <span>Jamaat: {prayer.time12}</span>
-                        <span>Ends: {prayer.endTime12 || '—'}</span>
-                        <span>Qaza: {prayer.qazaStarts12 || '—'}</span>
+                        <span>Ends: {prayer.endTime12 || '-'}</span>
+                        <span>Qaza: {prayer.qazaStarts12 || '-'}</span>
                       </div>
                       <div className="text-[11px] text-[#0B1F45]/55">
                         {prayer.endRuleLabelEn} · {prayer.endSourceLabelEn}

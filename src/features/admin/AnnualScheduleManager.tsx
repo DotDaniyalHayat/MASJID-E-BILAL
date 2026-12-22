@@ -14,20 +14,20 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { adminFetch } from '../services/authService';
+import { adminFetch } from '../../services/authService';
 import type {
   AnnualScheduleRow,
   ScheduleBackupItem,
   ScheduleHistoryItem,
   TimetablePayload,
-} from '../types/timetable';
+} from '../../types/timetable';
 import {
   getNextTimingChange,
   getScheduleRowStatus,
   resolveAnnualTimingsForDate,
-} from '../utils/annualScheduleData';
-import { MONTH_NAMES_EN } from '../utils/i18n';
-import { formatTime24To12Client } from '../utils/karachiClock';
+} from '../../utils/annualScheduleData';
+import { MONTH_NAMES_EN } from '../../utils/i18n';
+import { formatTime24To12Client } from '../../utils/karachiClock';
 
 interface AnnualScheduleManagerProps {
   schedule: AnnualScheduleRow[];
@@ -172,7 +172,7 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
     for (const row of schedule) {
       if (row.updated_at && row.updated_at > latest) latest = row.updated_at;
     }
-    return latest || '—';
+    return latest || '-';
   }, [schedule, timetable.scheduleMeta?.updatedAt]);
 
   const filteredSchedule = useMemo(() => {
@@ -419,7 +419,7 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
     });
   };
 
-  const maghribDisplay = timetable.prayers.find((p) => p.key === 'maghrib')?.time12 || '—';
+  const maghribDisplay = timetable.prayers.find((p) => p.key === 'maghrib')?.time12 || '-';
 
   return (
     <div className="space-y-5">
@@ -432,7 +432,7 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
             </h2>
             <p className="text-xs text-[#0B1F45]/70 mt-0.5">
               Official date-based Fajr, Asr &amp; Isha timetable ({schedule.length} dates). Dash
-              (—) carries forward the previous active time until changed.
+              (-) carries forward the previous active time until changed.
             </p>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1.5 text-[11px] text-[#0B1F45]/65">
               <span className="inline-flex items-center gap-1 font-mono-tabular">
@@ -621,7 +621,7 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
             <div>
               <h3 className="font-semibold text-[#1746B5]">Add New Schedule Date</h3>
               <p className="text-xs text-[#0B1F45]/65">
-                Leave any prayer blank to keep the previous active time (shown as —).
+                Leave any prayer blank to keep the previous active time (shown as -).
               </p>
             </div>
             <form
@@ -837,7 +837,7 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
                                     {editRowData[field] && (
                                       <button
                                         type="button"
-                                        title={`Clear ${field} (use — carry-forward)`}
+                                        title={`Clear ${field} (use - carry-forward)`}
                                         onClick={() =>
                                           setEditRowData((d) => ({ ...d, [field]: '' }))
                                         }
@@ -852,7 +852,7 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
                                     {formatTime24To12Client(row[field]!)}
                                   </span>
                                 ) : (
-                                  <span className="text-[#0B1F45]/40">—</span>
+                                  <span className="text-[#0B1F45]/40">-</span>
                                 )}
                               </td>
                             ))}
@@ -1062,7 +1062,7 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
                                   {field}
                                 </div>
                                 <div className="font-mono-tabular text-xs font-bold text-[#1746B5] mt-0.5">
-                                  {row[field] ? formatTime24To12Client(row[field]!) : '—'}
+                                  {row[field] ? formatTime24To12Client(row[field]!) : '-'}
                                 </div>
                               </div>
                             ))}
@@ -1120,7 +1120,7 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
                 >
                   <div>
                     <div className="text-sm font-semibold text-[#0B1F45]">
-                      #{b.id} — {b.label}
+                      #{b.id} - {b.label}
                     </div>
                     <div className="text-xs text-[#0B1F45]/65 font-mono-tabular">
                       {b.created_at} · {b.row_count} dates · by {b.created_by}
@@ -1176,8 +1176,8 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
                       <td className="py-2.5 px-4 text-[#0B1F45]">{h.admin_username}</td>
                       <td className="py-2.5 px-4 font-medium text-[#0B1F45]">{h.effective_date}</td>
                       <td className="py-2.5 px-4 uppercase font-semibold text-[#1746B5]">{h.prayer}</td>
-                      <td className="py-2.5 px-4 font-mono-tabular text-[#0B1F45]/70">{h.old_value || '—'}</td>
-                      <td className="py-2.5 px-4 font-mono-tabular font-semibold text-[#1746B5]">{h.new_value || '—'}</td>
+                      <td className="py-2.5 px-4 font-mono-tabular text-[#0B1F45]/70">{h.old_value || '-'}</td>
+                      <td className="py-2.5 px-4 font-mono-tabular font-semibold text-[#1746B5]">{h.new_value || '-'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1208,9 +1208,9 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
               {confirmState.kind === 'delete' && (
                 <>
                   Delete <strong>{formatDateLabel(confirmState.row.month, confirmState.row.day)}</strong> (Fajr{' '}
-                  {confirmState.row.fajr ? formatTime24To12Client(confirmState.row.fajr) : '—'}, Asr{' '}
-                  {confirmState.row.asr ? formatTime24To12Client(confirmState.row.asr) : '—'}, Isha{' '}
-                  {confirmState.row.isha ? formatTime24To12Client(confirmState.row.isha) : '—'})? Previous timings will
+                  {confirmState.row.fajr ? formatTime24To12Client(confirmState.row.fajr) : '-'}, Asr{' '}
+                  {confirmState.row.asr ? formatTime24To12Client(confirmState.row.asr) : '-'}, Isha{' '}
+                  {confirmState.row.isha ? formatTime24To12Client(confirmState.row.isha) : '-'})? Previous timings will
                   carry forward automatically for that date.
                 </>
               )}
@@ -1276,7 +1276,7 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
             </div>
             <p className="text-xs text-[#0B1F45]/70">
               Expected columns: <strong>Date, Fajr, Asr, Isha</strong> (e.g.{' '}
-              <code>01 January, 6:40 AM, 4:45 PM, 7:45 PM</code>). Use <code>—</code> or blank for
+              <code>01 January, 6:40 AM, 4:45 PM, 7:45 PM</code>). Use <code>-</code> or blank for
               unchanged prayers. Every row is validated before any database write, and an automatic
               backup is saved first.
             </p>
@@ -1320,7 +1320,7 @@ export const AnnualScheduleManager: React.FC<AnnualScheduleManagerProps> = ({
             )}
             {importErrors.length > 0 && (
               <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-xs text-red-800 space-y-1 max-h-40 overflow-y-auto">
-                <div className="font-semibold">Import aborted — no changes were saved:</div>
+                <div className="font-semibold">Import aborted: no changes were saved:</div>
                 {importErrors.map((err, i) => (
                   <div key={i}>• {err}</div>
                 ))}

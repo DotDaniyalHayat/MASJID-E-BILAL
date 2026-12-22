@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Calendar, Clock, Megaphone, Moon, Search, Tv, Users, X } from 'lucide-react';
-import type { AppRoute, Language, MosqueEventItem, TimetablePayload } from '../types/timetable';
+import type { AppRoute, Language, MosqueEventItem, TimetablePayload } from '../../types/timetable';
 
 interface SmartSearchModalProps {
   open: boolean;
@@ -121,7 +121,7 @@ export const SmartSearchModal: React.FC<SmartSearchModalProps> = ({
         out.push({
           id: `prayer-${p.key}`,
           group: isUrdu ? 'آج کی نمازیں' : "Today's Prayers",
-          title: isUrdu ? `${p.nameUr} (${p.nameAr}) — ${p.time12}` : `${p.nameEn} (${p.nameAr}) — ${p.time12}`,
+          title: isUrdu ? `${p.nameUr} (${p.nameAr}): ${p.time12}` : `${p.nameEn} (${p.nameAr}): ${p.time12}`,
           subtitle: isUrdu ? `وقت کا اختتام: ${p.endTime12}` : `Valid ends: ${p.endTime12}`,
           icon: <Clock className="w-4 h-4" />,
           action: () => {
@@ -148,7 +148,7 @@ export const SmartSearchModal: React.FC<SmartSearchModalProps> = ({
       out.push({
         id: 'jumuah',
         group: isUrdu ? 'آج کی نمازیں' : "Today's Prayers",
-        title: isUrdu ? `نمازِ جمعہ — ${timetable.jumuah.time12}` : `Jumu'ah Prayer — ${timetable.jumuah.time12}`,
+        title: isUrdu ? `نمازِ جمعہ: ${timetable.jumuah.time12}` : `Jumu'ah Prayer: ${timetable.jumuah.time12}`,
         subtitle: isUrdu
           ? `بیان ${timetable.jumuah.bayanTime12} · خطبہ ${timetable.jumuah.khutbahTime12}`
           : `Bayan ${timetable.jumuah.bayanTime12} · Khutbah ${timetable.jumuah.khutbahTime12}`,

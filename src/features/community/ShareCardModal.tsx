@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, Share2, X, MessageCircle } from 'lucide-react';
-import type { Language } from '../types/timetable';
+import { APP_CONFIG } from '../../config/app-config';
+import type { Language } from '../../types/timetable';
 
 export interface ShareCardPayload {
   kind: 'ayat' | 'hadith' | 'dua' | 'jumuah' | 'eid' | 'ramadan' | 'announcement';
@@ -215,7 +216,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ card, language, 
     const canvas = canvasRef.current;
     if (!canvas) return;
     const summaryText = [
-      `Masjid-e-Bilal — ${card.titleEn}`,
+      `${APP_CONFIG.nameEn} | ${card.titleEn}`,
       card.arabic,
       card.textEn,
       card.textUr,
@@ -249,12 +250,12 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ card, language, 
   };
 
   const whatsappText = [
-    `*Masjid-e-Bilal — ${card.titleEn}*`,
+    `*${APP_CONFIG.nameEn} | ${card.titleEn}*`,
     card.arabic,
     card.textEn,
     card.textUr,
     card.reference ? `(${card.reference})` : '',
-    'https://masjidebilal.vercel.app/',
+    `${APP_CONFIG.productionUrl}/`,
   ]
     .filter(Boolean)
     .join('\n\n');

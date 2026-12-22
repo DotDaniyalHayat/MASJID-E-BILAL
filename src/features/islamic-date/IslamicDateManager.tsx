@@ -26,8 +26,8 @@ import {
   type HijriMode,
   type ScheduledChangeType,
   type SupportedCountryCode,
-} from '../config/islamic-date-config';
-import { adminFetch } from '../services/authService';
+} from '../../config/islamic-date-config';
+import { adminFetch } from '../../services/authService';
 
 interface ResolvedHijriPayload {
   day: number;
@@ -302,7 +302,7 @@ export const IslamicDateManager: React.FC<IslamicDateManagerProps> = ({
         return onNotify('err', msg);
       }
       setPreviewResult(json.preview as ResolvedHijriPayload);
-      setStatusBanner({ type: 'ok', text: 'Preview updated — click Save Changes to publish live.' });
+      setStatusBanner({ type: 'ok', text: 'Preview updated: click Save Changes to publish live.' });
     } catch (err) {
       const msg = (err as Error).message || 'Preview failed';
       setStatusBanner({ type: 'err', text: msg });
@@ -329,12 +329,12 @@ export const IslamicDateManager: React.FC<IslamicDateManagerProps> = ({
       const nextVersion = Number(json.configVersion || 1);
       broadcastHijriUpdate(nextVersion, selectedCountry);
       const successMsg = resetToApi
-        ? `Saved Successfully — ${countryProfile.nameEn} reset to Automatic Mode`
+        ? `Saved Successfully: ${countryProfile.nameEn} reset to Automatic Mode`
         : mode === 'manual'
-          ? `Saved Successfully — Manual Date Active for ${countryProfile.nameEn}`
+          ? `Saved Successfully: Manual Date Active for ${countryProfile.nameEn}`
           : mode === 'adjustment' || adjustmentDays !== 0
-            ? `Saved Successfully — Adjustment Applied (${adjustmentDays > 0 ? `+${adjustmentDays}` : adjustmentDays}d)`
-            : `Saved Successfully — Automatic Mode Active for ${countryProfile.nameEn}`;
+            ? `Saved Successfully: Adjustment Applied (${adjustmentDays > 0 ? `+${adjustmentDays}` : adjustmentDays}d)`
+            : `Saved Successfully: Automatic Mode Active for ${countryProfile.nameEn}`;
       setStatusBanner({ type: 'ok', text: successMsg });
       onNotify('ok', successMsg);
       await loadOverview(selectedCountry);
@@ -518,11 +518,11 @@ export const IslamicDateManager: React.FC<IslamicDateManagerProps> = ({
             </p>
           </div>
           <div className="flex flex-col items-start sm:items-end gap-2">
-            <span className={`px-3 py-1 rounded-full text-xs font-bold border ${activeModeBadge.cls}`}>
+            <span className={`px-3 py-1 rounded-md text-xs font-bold border ${activeModeBadge.cls}`}>
               {activeModeBadge.label}
             </span>
             {current?.scheduledChangeActive && (
-              <span className="px-3 py-1 rounded-full text-xs font-semibold bg-indigo-200 text-indigo-950">
+              <span className="px-3 py-1 rounded-md text-xs font-semibold bg-indigo-200 text-indigo-950">
                 Scheduled Change Active
               </span>
             )}
@@ -620,7 +620,7 @@ export const IslamicDateManager: React.FC<IslamicDateManagerProps> = ({
               {previewResult ? 'Previewing Proposed Date' : 'Currently Displayed Hijri Date'}
             </span>
             {previewResult && (
-              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-900">
                 Unsaved Preview
               </span>
             )}
@@ -647,11 +647,11 @@ export const IslamicDateManager: React.FC<IslamicDateManagerProps> = ({
               )}
               <span>
                 {activeDisplay?.mode === 'manual'
-                  ? 'Manual date locked — stays exact until disabled or replaced by a schedule'
+                  ? 'Manual date locked: stays exact until disabled or replaced by a schedule'
                   : activeDisplay?.maghribTransitionEnabled
                     ? activeDisplay?.afterMaghrib
-                      ? `After Maghrib (${activeDisplay.maghribTime24}) — Rolled over to next Islamic day`
-                      : `Before Maghrib (${activeDisplay.maghribTime24}) — Current Islamic day active`
+                      ? `After Maghrib (${activeDisplay.maghribTime24}): rolled over to next Islamic day`
+                      : `Before Maghrib (${activeDisplay.maghribTime24}): current Islamic day active`
                     : 'Maghrib rollover disabled (follows Gregorian date boundary)'}
               </span>
             </div>
@@ -676,12 +676,12 @@ export const IslamicDateManager: React.FC<IslamicDateManagerProps> = ({
               <strong>Region:</strong> {countryProfile.nameEn} ({countryProfile.defaultCity})
             </div>
             <div>
-              <strong>Sunset / Maghrib Time:</strong> {current?.sunsetTime24 || '—'} /{' '}
-              {current?.maghribTime24 || '—'} ({current?.timezone})
+              <strong>Sunset / Maghrib Time:</strong> {current?.sunsetTime24 || '-'} /{' '}
+              {current?.maghribTime24 || '-'} ({current?.timezone})
             </div>
             <div>
               <strong>Last Updated:</strong>{' '}
-              {current?.lastUpdatedAt ? new Date(current.lastUpdatedAt).toLocaleString() : '—'}
+              {current?.lastUpdatedAt ? new Date(current.lastUpdatedAt).toLocaleString() : '-'}
             </div>
           </div>
         </div>
@@ -1294,7 +1294,7 @@ export const IslamicDateManager: React.FC<IslamicDateManagerProps> = ({
                       {s.effective_gregorian_date}
                     </td>
                     <td className="py-2.5 px-2 font-mono-tabular text-[#0B1F45]/70">
-                      {s.end_gregorian_date || '—'}
+                      {s.end_gregorian_date || '-'}
                     </td>
                     <td className="py-2.5 px-2 text-[#0B1F45]">
                       {s.change_type === 'manual_date'
@@ -1305,7 +1305,7 @@ export const IslamicDateManager: React.FC<IslamicDateManagerProps> = ({
                     </td>
                     <td className="py-2.5 px-2">
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${
                           s.status === 'active'
                             ? 'bg-emerald-100 text-emerald-900'
                             : s.status === 'pending'
@@ -1317,7 +1317,7 @@ export const IslamicDateManager: React.FC<IslamicDateManagerProps> = ({
                       </span>
                     </td>
                     <td className="py-2.5 px-2 text-[#0B1F45]/70 max-w-[180px] truncate">
-                      {s.note || '—'}
+                      {s.note || '-'}
                     </td>
                     <td className="py-2.5 px-2 text-right whitespace-nowrap">
                       <button
@@ -1325,6 +1325,7 @@ export const IslamicDateManager: React.FC<IslamicDateManagerProps> = ({
                         onClick={() => handleEditSchedule(s)}
                         className="p-1.5 rounded-lg text-[#1746B5] hover:bg-[#DBEAFE] cursor-pointer"
                         title="Edit schedule"
+                        aria-label={`Edit schedule for ${s.country_code} on ${s.effective_gregorian_date}`}
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                       </button>
@@ -1333,6 +1334,7 @@ export const IslamicDateManager: React.FC<IslamicDateManagerProps> = ({
                         onClick={() => handleDeleteSchedule(s.id)}
                         className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 cursor-pointer ml-1"
                         title="Delete schedule"
+                        aria-label={`Delete schedule for ${s.country_code} on ${s.effective_gregorian_date}`}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -1378,7 +1380,7 @@ export const IslamicDateManager: React.FC<IslamicDateManagerProps> = ({
                       {new Date(log.created_at).toLocaleString()}
                     </td>
                     <td className="py-2.5 px-2 font-semibold text-[#0B1F45]">{log.country_code}</td>
-                    <td className="py-2.5 px-2 text-[#0B1F45]/80">{log.previous_date || '—'}</td>
+                    <td className="py-2.5 px-2 text-[#0B1F45]/80">{log.previous_date || '-'}</td>
                     <td className="py-2.5 px-2 font-semibold text-[#103A8C]">{log.new_date}</td>
                     <td className="py-2.5 px-2 font-mono-tabular text-[#0B1F45]">
                       {log.adjustment_applied > 0
@@ -1386,7 +1388,7 @@ export const IslamicDateManager: React.FC<IslamicDateManagerProps> = ({
                         : log.adjustment_applied}
                     </td>
                     <td className="py-2.5 px-2">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[#DBEAFE] text-[#103A8C]">
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-[#DBEAFE] text-[#103A8C]">
                         {log.change_source}
                       </span>
                     </td>

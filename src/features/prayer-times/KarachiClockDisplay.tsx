@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { Language, PrayerItem } from '../types/timetable';
+import type { Language, PrayerItem } from '../../types/timetable';
 import {
   computeNextPrayer,
   getKarachiNow,
   type KarachiClockSnapshot,
-} from '../utils/karachiClock';
+} from '../../utils/karachiClock';
 
 interface KarachiClockDisplayProps {
   prayers: PrayerItem[];

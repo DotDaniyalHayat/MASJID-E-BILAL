@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
-import type { AnnualScheduleRow, Language } from '../types/timetable';
-import { PDF_ANNUAL_SCHEDULE } from '../utils/annualScheduleData';
-import { COPY, MONTH_NAMES_EN, MONTH_NAMES_UR } from '../utils/i18n';
-import { formatTime24To12Client } from '../utils/karachiClock';
+import type { AnnualScheduleRow, Language } from '../../types/timetable';
+import { PDF_ANNUAL_SCHEDULE } from '../../utils/annualScheduleData';
+import { COPY, MONTH_NAMES_EN, MONTH_NAMES_UR } from '../../utils/i18n';
+import { formatTime24To12Client } from '../../utils/karachiClock';
 
 interface AnnualScheduleModalProps {
   open: boolean;
@@ -137,13 +137,13 @@ export const AnnualScheduleModal: React.FC<AnnualScheduleModalProps> = ({
                       {formatChangeDate(row.month, row.day)}
                     </td>
                     <td className="py-3 px-3 font-mono-tabular text-sm sm:text-base text-[#1746B5] whitespace-nowrap" dir="ltr">
-                      {row.fajr ? formatTime24To12Client(row.fajr) : '—'}
+                      {row.fajr ? formatTime24To12Client(row.fajr) : '-'}
                     </td>
                     <td className="py-3 px-3 font-mono-tabular text-sm sm:text-base text-[#1746B5] whitespace-nowrap" dir="ltr">
-                      {row.asr ? formatTime24To12Client(row.asr) : '—'}
+                      {row.asr ? formatTime24To12Client(row.asr) : '-'}
                     </td>
                     <td className="py-3 px-3 font-mono-tabular text-sm sm:text-base text-[#1746B5] whitespace-nowrap" dir="ltr">
-                      {row.isha ? formatTime24To12Client(row.isha) : '—'}
+                      {row.isha ? formatTime24To12Client(row.isha) : '-'}
                     </td>
                   </tr>
                 ))}

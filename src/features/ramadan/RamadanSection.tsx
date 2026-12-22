@@ -5,9 +5,9 @@ import type {
   Language,
   RamadanDayRow,
   RamadanSettings,
-} from '../types/timetable';
-import { formatTime24To12Client, getKarachiNow } from '../utils/karachiClock';
-import type { ShareCardPayload } from './ShareCardModal';
+} from '../../types/timetable';
+import { formatTime24To12Client, getKarachiNow } from '../../utils/karachiClock';
+import type { ShareCardPayload } from '../community/ShareCardModal';
 
 interface RamadanSectionProps {
   language: Language;
@@ -101,7 +101,7 @@ export const RamadanSection: React.FC<RamadanSectionProps> = ({
               <span>{isUrdu ? 'اختتامِ سحری' : 'Sehri Ends'}</span>
             </div>
             <div className="font-mono-tabular text-3xl sm:text-4xl font-bold text-white">
-              {todayRow.sehri_end ? formatTime24To12Client(todayRow.sehri_end) : '—'}
+              {todayRow.sehri_end ? formatTime24To12Client(todayRow.sehri_end) : '-'}
             </div>
             {sehriSec !== null && (
               <div className="text-xs text-[#BFDBFE] font-mono-tabular">
@@ -116,7 +116,7 @@ export const RamadanSection: React.FC<RamadanSectionProps> = ({
               <span>{isUrdu ? 'وقتِ افطار' : 'Iftar Time'}</span>
             </div>
             <div className="font-mono-tabular text-3xl sm:text-4xl font-bold text-white">
-              {todayRow.iftar_time ? formatTime24To12Client(todayRow.iftar_time) : '—'}
+              {todayRow.iftar_time ? formatTime24To12Client(todayRow.iftar_time) : '-'}
             </div>
             {iftarSec !== null && (
               <div className="text-xs text-[#DBEAFE] font-mono-tabular">
@@ -256,16 +256,16 @@ export const RamadanSection: React.FC<RamadanSectionProps> = ({
                     >
                       <td className="py-2.5 px-4 font-mono-tabular text-[#93C5FD]">{row.day_number}</td>
                       <td className="py-2.5 px-4 text-white" dir="ltr">
-                        {row.gregorian_date || '—'}
+                        {row.gregorian_date || '-'}
                       </td>
                       <td className="py-2.5 px-4 font-mono-tabular text-white" dir="ltr">
-                        {row.sehri_end ? formatTime24To12Client(row.sehri_end) : '—'}
+                        {row.sehri_end ? formatTime24To12Client(row.sehri_end) : '-'}
                       </td>
                       <td className="py-2.5 px-4 font-mono-tabular text-[#93C5FD]" dir="ltr">
-                        {row.iftar_time ? formatTime24To12Client(row.iftar_time) : '—'}
+                        {row.iftar_time ? formatTime24To12Client(row.iftar_time) : '-'}
                       </td>
                       <td className={`py-2.5 px-4 text-xs text-[#BFDBFE] ${isUrdu ? 'font-urdu' : ''}`}>
-                        {(isUrdu ? row.note_ur : row.note_en) || '—'}
+                        {(isUrdu ? row.note_ur : row.note_en) || '-'}
                       </td>
                     </tr>
                   );

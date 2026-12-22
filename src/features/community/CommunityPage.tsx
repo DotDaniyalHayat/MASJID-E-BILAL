@@ -10,8 +10,8 @@ import {
   Send,
   User,
 } from 'lucide-react';
-import type { Language, MosqueEventItem, MosqueInfo } from '../types/timetable';
-import { formatTime24To12Client } from '../utils/karachiClock';
+import type { Language, MosqueEventItem, MosqueInfo } from '../../types/timetable';
+import { formatTime24To12Client } from '../../utils/karachiClock';
 
 interface CommunityPageProps {
   language: Language;

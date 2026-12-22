@@ -43,7 +43,7 @@
       ]
     },
     {
-      "source": "/(ramadan|community|display|tv|admin|about|contact)",
+      "source": "/(ramadan|community|display|tv|admin|about|contact|privacy|terms)",
       "headers": [
         {
           "key": "Cache-Control",

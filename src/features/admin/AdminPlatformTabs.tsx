@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Download, Trash2 } from 'lucide-react';
-import { adminFetch } from '../services/authService';
+import { adminFetch } from '../../services/authService';
 import type {
   AuditLogItem,
   ContactMessageItem,
@@ -8,7 +8,7 @@ import type {
   MosqueInfo,
   RamadanDayRow,
   RamadanSettings,
-} from '../types/timetable';
+} from '../../types/timetable';
 
 interface AdminPlatformTabsProps {
   activeTab: 'ramadan' | 'community' | 'messages' | 'activity';

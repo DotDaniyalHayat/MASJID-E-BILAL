@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { AtmosphericSky } from './components/AtmosphericSky';
-import { NotFoundPage } from './components/NotFoundPage';
-import { PublicTimetable } from './components/PublicTimetable';
+import { AtmosphericSky } from './components/layout/AtmosphericSky';
+import { NotFoundPage } from './components/common/NotFoundPage';
+import { PublicTimetable } from './features/prayer-times/PublicTimetable';
 import { usePrayerAtmosphere } from './hooks/usePrayerAtmosphere';
 import type {
   AppRoute,
@@ -9,8 +9,10 @@ import type {
   PublicPlatformPayload,
   TimetablePayload,
 } from './types/timetable';
-import type { ShareCardPayload } from './components/ShareCardModal';
+import type { ShareCardPayload } from './features/community/ShareCardModal';
+import { APP_CONFIG } from './config/app-config';
 import { DEFAULT_ISLAMIC_DATE_CONFIG } from './config/islamic-date-config';
+import { LEGAL_CONTENT } from './constants/legalContent';
 import { OFFICIAL_SCHEDULE_VERSION } from './utils/annualScheduleData';
 import {
   APP_BUILD_ID,
@@ -21,25 +23,28 @@ import { buildInstantInitialTimetable } from './utils/instantTimetable';
 import { getKarachiNow } from './utils/karachiClock';
 
 const AdminPanel = lazy(() =>
-  import('./components/AdminPanel').then((m) => ({ default: m.AdminPanel })),
+  import('./features/admin/AdminPanel').then((m) => ({ default: m.AdminPanel })),
 );
 const RamadanSection = lazy(() =>
-  import('./components/RamadanSection').then((m) => ({ default: m.RamadanSection })),
+  import('./features/ramadan/RamadanSection').then((m) => ({ default: m.RamadanSection })),
 );
 const CommunityPage = lazy(() =>
-  import('./components/CommunityPage').then((m) => ({ default: m.CommunityPage })),
+  import('./features/community/CommunityPage').then((m) => ({ default: m.CommunityPage })),
+);
+const LegalPage = lazy(() =>
+  import('./features/community/LegalPage').then((m) => ({ default: m.LegalPage })),
 );
 const DigitalDisplay = lazy(() =>
-  import('./components/DigitalDisplay').then((m) => ({ default: m.DigitalDisplay })),
+  import('./features/tv-display/DigitalDisplay').then((m) => ({ default: m.DigitalDisplay })),
 );
 const MonthlyCalendarModal = lazy(() =>
-  import('./components/MonthlyCalendarModal').then((m) => ({ default: m.MonthlyCalendarModal })),
+  import('./features/prayer-times/MonthlyCalendarModal').then((m) => ({ default: m.MonthlyCalendarModal })),
 );
 const ShareCardModal = lazy(() =>
-  import('./components/ShareCardModal').then((m) => ({ default: m.ShareCardModal })),
+  import('./features/community/ShareCardModal').then((m) => ({ default: m.ShareCardModal })),
 );
 const SmartSearchModal = lazy(() =>
-  import('./components/SmartSearchModal').then((m) => ({ default: m.SmartSearchModal })),
+  import('./components/common/SmartSearchModal').then((m) => ({ default: m.SmartSearchModal })),
 );
 
 function parseRouteFromPath(pathname: string): AppRoute {
@@ -49,23 +54,29 @@ function parseRouteFromPath(pathname: string): AppRoute {
   if (clean === '/community' || clean === '/about' || clean === '/contact') return 'community';
   if (clean === '/display' || clean === '/tv') return 'display';
   if (clean === '/admin') return 'admin';
+  if (clean === '/privacy' || clean === '/privacy-policy') return 'privacy';
+  if (clean === '/terms' || clean === '/terms-and-conditions') return 'terms';
   return 'notfound';
 }
 
 function getRoutePath(route: AppRoute): string {
   switch (route) {
     case 'home':
-      return '/';
+      return APP_CONFIG.routes.home;
     case 'ramadan':
-      return '/ramadan';
+      return APP_CONFIG.routes.ramadan;
     case 'community':
-      return '/community';
+      return APP_CONFIG.routes.community;
     case 'display':
-      return '/display';
+      return APP_CONFIG.routes.display;
     case 'admin':
-      return '/admin';
+      return APP_CONFIG.routes.admin;
+    case 'privacy':
+      return APP_CONFIG.routes.privacy;
+    case 'terms':
+      return APP_CONFIG.routes.terms;
     default:
-      return '/';
+      return APP_CONFIG.routes.home;
   }
 }
 
@@ -206,34 +217,59 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const metaByRoute: Record<AppRoute, { title: string; path: string; robots: string }> = {
+    const metaByRoute: Record<
+      AppRoute,
+      { title: string; description: string; path: string; robots: string }
+    > = {
       home: {
-        title: 'Masjid-e-Bilal — مسجدِ بلال | Daily Prayer Timetable',
+        title: `${APP_CONFIG.nameEn} | ${APP_CONFIG.nameAr} | Daily Prayer Timetable`,
+        description:
+          "Official daily prayer timetable, Karachi Maghrib timings, Hijri calendar, Jumu'ah, Eid, and announcements for Masjid-e-Bilal (مسجدِ بلال).",
         path: '/',
         robots: 'index, follow',
       },
       ramadan: {
-        title: 'Ramadan Timetable — Masjid-e-Bilal',
+        title: `Ramadan Timetable | ${APP_CONFIG.nameEn}`,
+        description:
+          'Official Ramadan Sehri, Iftar, Taraweeh, and Khatam schedule for Masjid-e-Bilal in Karachi, Pakistan.',
         path: '/ramadan',
         robots: 'index, follow',
       },
       community: {
-        title: 'About, Events & Contact — Masjid-e-Bilal',
+        title: `About, Events & Contact | ${APP_CONFIG.nameEn}`,
+        description:
+          'About Masjid-e-Bilal, upcoming mosque programs, facilities, and contact form for mosque administration.',
         path: '/community',
         robots: 'index, follow',
       },
       display: {
-        title: 'Digital TV Display — Masjid-e-Bilal',
+        title: `Digital TV Display | ${APP_CONFIG.nameEn}`,
+        description:
+          'Full-screen prayer timetable TV display with live Pakistan clock, official Hijri date, and next prayer countdown.',
         path: '/display',
         robots: 'noindex, follow',
       },
       admin: {
-        title: 'Admin Panel — Masjid-e-Bilal',
+        title: `Admin Panel | ${APP_CONFIG.nameEn}`,
+        description: 'Authorized administration panel for Masjid-e-Bilal prayer timings and settings.',
         path: '/admin',
         robots: 'noindex, nofollow',
       },
+      privacy: {
+        title: `${LEGAL_CONTENT.privacy.titleEn} | ${APP_CONFIG.nameEn}`,
+        description: LEGAL_CONTENT.privacy.descriptionEn,
+        path: '/privacy',
+        robots: 'index, follow',
+      },
+      terms: {
+        title: `${LEGAL_CONTENT.terms.titleEn} | ${APP_CONFIG.nameEn}`,
+        description: LEGAL_CONTENT.terms.descriptionEn,
+        path: '/terms',
+        robots: 'index, follow',
+      },
       notfound: {
-        title: 'Page Not Found — Masjid-e-Bilal',
+        title: `Page Not Found | ${APP_CONFIG.nameEn}`,
+        description: 'The requested page could not be found on Masjid-e-Bilal.',
         path: window.location.pathname,
         robots: 'noindex, nofollow',
       },
@@ -241,24 +277,36 @@ export default function App() {
     const meta = metaByRoute[route];
     document.title = meta.title;
 
+    const upsertMeta = (selector: string, attr: 'name' | 'property', key: string, content: string) => {
+      let el = document.querySelector<HTMLMetaElement>(selector);
+      if (!el) {
+        el = document.createElement('meta');
+        el.setAttribute(attr, key);
+        document.head.appendChild(el);
+      }
+      el.content = content;
+    };
+
+    const base = window.location.origin.includes('vercel.app')
+      ? APP_CONFIG.productionUrl
+      : window.location.origin;
+    const canonicalUrl = `${base}${meta.path}`;
+
     let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     if (!canonical) {
       canonical = document.createElement('link');
       canonical.rel = 'canonical';
       document.head.appendChild(canonical);
     }
-    const base = window.location.origin.includes('vercel.app')
-      ? 'https://masjidebilal.vercel.app'
-      : window.location.origin;
-    canonical.href = `${base}${meta.path}`;
+    canonical.href = canonicalUrl;
 
-    let robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
-    if (!robots) {
-      robots = document.createElement('meta');
-      robots.name = 'robots';
-      document.head.appendChild(robots);
-    }
-    robots.content = meta.robots;
+    upsertMeta('meta[name="description"]', 'name', 'description', meta.description);
+    upsertMeta('meta[name="robots"]', 'name', 'robots', meta.robots);
+    upsertMeta('meta[property="og:title"]', 'property', 'og:title', meta.title);
+    upsertMeta('meta[property="og:description"]', 'property', 'og:description', meta.description);
+    upsertMeta('meta[property="og:url"]', 'property', 'og:url', canonicalUrl);
+    upsertMeta('meta[name="twitter:title"]', 'name', 'twitter:title', meta.title);
+    upsertMeta('meta[name="twitter:description"]', 'name', 'twitter:description', meta.description);
   }, [route]);
 
   const fetchTimetable = useCallback((forceFresh = false) => {
@@ -485,7 +533,7 @@ export default function App() {
         </div>
       )}
 
-      {(route === 'ramadan' || route === 'community') && (
+      {(route === 'ramadan' || route === 'community' || route === 'privacy' || route === 'terms') && (
         <div
           className="min-h-dvh text-[#f5f5f7] pt-5 sm:pt-7 logo-watermark-bg atm-content-layer"
           dir={language === 'ur' ? 'rtl' : 'ltr'}
@@ -507,6 +555,13 @@ export default function App() {
                 mosqueInfo={platform.mosqueInfo}
                 events={platform.events}
                 onBackHome={() => navigate('home')}
+              />
+            )}
+            {(route === 'privacy' || route === 'terms') && (
+              <LegalPage
+                type={route}
+                language={language}
+                onNavigate={(r) => navigate(r)}
               />
             )}
           </Suspense>

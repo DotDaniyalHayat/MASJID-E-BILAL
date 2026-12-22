@@ -18,33 +18,33 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import { usePWAInstall } from '../hooks/usePWAInstall';
+import { useOnlineStatus } from '../../hooks/useOnlineStatus';
+import { usePWAInstall } from '../../hooks/usePWAInstall';
 import {
   SUPPORTED_COUNTRIES,
   isTimeAfterMaghrib,
   type SupportedCountryCode,
-} from '../config/islamic-date-config';
-import type { AppRoute, Language, TimetablePayload } from '../types/timetable';
-import type { ShareCardPayload } from './ShareCardModal';
-import { COPY, MONTH_NAMES_EN, MONTH_NAMES_UR } from '../utils/i18n';
+} from '../../config/islamic-date-config';
+import type { AppRoute, Language, TimetablePayload } from '../../types/timetable';
+import type { ShareCardPayload } from '../community/ShareCardModal';
+import { COPY, MONTH_NAMES_EN, MONTH_NAMES_UR } from '../../utils/i18n';
 import {
   computeNextPrayer,
   formatTime24ToUrduPhrase,
   getActivePrayerState,
   getKarachiNow,
   type KarachiClockSnapshot,
-} from '../utils/karachiClock';
+} from '../../utils/karachiClock';
 import { KarachiClockDisplay } from './KarachiClockDisplay';
-import { SunSpotLayer } from '../atmosphere';
-import { MosqueEmblem } from './MosqueEmblem';
+import { SunSpotLayer } from '../../atmosphere';
+import { MosqueEmblem } from '../../components/common/MosqueEmblem';
 import { PrayerCard } from './PrayerCard';
 
 const AnnualScheduleModal = lazy(() =>
   import('./AnnualScheduleModal').then((m) => ({ default: m.AnnualScheduleModal })),
 );
 const LegalModal = lazy(() =>
-  import('./LegalModal').then((m) => ({ default: m.LegalModal })),
+  import('../community/LegalModal').then((m) => ({ default: m.LegalModal })),
 );
 
 interface PublicTimetableProps {
@@ -358,7 +358,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
     return data.prayers.filter((p) => p.key !== featuredMobilePrayer.key);
   }, [data, featuredMobilePrayer]);
 
-  const sunriseDisplay = data?.qazaConfig?.astronomicalSnapshot?.sunrise12 || '—';
+  const sunriseDisplay = data?.qazaConfig?.astronomicalSnapshot?.sunrise12 || '-';
   const jumuahNoteText = data ? (isUrdu ? data.jumuah.noteUr : data.jumuah.noteEn) : '';
 
   return (
@@ -900,8 +900,8 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
             }`}
           >
             {isUrdu
-              ? 'آف لائن موڈ — محفوظ شدہ اوقاتِ نماز دکھائے جا رہے ہیں۔'
-              : 'Offline mode — showing last saved prayer timetable.'}
+              ? 'آف لائن موڈ: محفوظ شدہ اوقاتِ نماز دکھائے جا رہے ہیں۔'
+              : 'Offline mode: showing last saved prayer timetable.'}
           </div>
         )}
 
@@ -1179,7 +1179,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                                     }`}
                                     dir="ltr"
                                   >
-                                    {displayEnd12 || '—'}
+                                    {displayEnd12 || '-'}
                                   </div>
                                 </div>
 
@@ -1199,7 +1199,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                                     }`}
                                     dir="ltr"
                                   >
-                                    {displayEnd12 || '—'}
+                                    {displayEnd12 || '-'}
                                   </div>
                                 </div>
                               </div>
@@ -1242,7 +1242,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                                     <span>
                                       <strong className="text-[#93C5FD]">{t.startsAtLabel}:</strong>{' '}
                                       <span className="font-mono-tabular" dir="ltr">
-                                        {prayer.astroStart12 || '—'}
+                                        {prayer.astroStart12 || '-'}
                                       </span>
                                     </span>
                                     <span>
@@ -1625,7 +1625,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                                   }`}
                                   dir="ltr"
                                 >
-                                  {displayEnd12 || '—'}
+                                  {displayEnd12 || '-'}
                                 </div>
                               </div>
                               <div className="text-center">
@@ -1644,7 +1644,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                                   }`}
                                   dir="ltr"
                                 >
-                                  {displayEnd12 || '—'}
+                                  {displayEnd12 || '-'}
                                 </div>
                               </div>
 
@@ -1675,7 +1675,7 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
                               <span>
                                 <strong className="text-[#93C5FD]">{t.startsAtLabel}:</strong>{' '}
                                 <span className="font-mono-tabular" dir="ltr">
-                                  {activePrayer.astroStart12 || '—'}
+                                  {activePrayer.astroStart12 || '-'}
                                 </span>
                               </span>
                               <span>
@@ -2125,20 +2125,36 @@ export const PublicTimetable: React.FC<PublicTimetableProps> = ({
             >
               {t.adminAccess}
             </button>
-            <button
-              type="button"
-              onClick={() => setLegalModal('privacy')}
+            <a
+              href="/privacy"
+              onClick={(e) => {
+                if (onNavigate) {
+                  e.preventDefault();
+                  onNavigate('privacy');
+                } else {
+                  e.preventDefault();
+                  setLegalModal('privacy');
+                }
+              }}
               className="hover:text-[#60A5FA] transition-colors cursor-pointer"
             >
               {isUrdu ? 'رازداری' : 'Privacy'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setLegalModal('terms')}
+            </a>
+            <a
+              href="/terms"
+              onClick={(e) => {
+                if (onNavigate) {
+                  e.preventDefault();
+                  onNavigate('terms');
+                } else {
+                  e.preventDefault();
+                  setLegalModal('terms');
+                }
+              }}
               className="hover:text-[#60A5FA] transition-colors cursor-pointer"
             >
               {isUrdu ? 'شرائط' : 'Terms'}
-            </button>
+            </a>
           </div>
         </div>
       </footer>

@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Maximize2, Minimize2 } from 'lucide-react';
-import type { TimetablePayload } from '../types/timetable';
+import type { TimetablePayload } from '../../types/timetable';
 import {
   computeNextPrayer,
   getActivePrayerState,
   getKarachiNow,
-} from '../utils/karachiClock';
-import { PrayerCard } from './PrayerCard';
-import type { AtmosphereResolution } from '../utils/prayerAtmosphere';
+} from '../../utils/karachiClock';
+import { PrayerCard } from '../prayer-times/PrayerCard';
+import type { AtmosphereResolution } from '../../utils/prayerAtmosphere';
 
 interface DigitalDisplayProps {
   data: TimetablePayload;
@@ -150,7 +150,7 @@ export const DigitalDisplay: React.FC<DigitalDisplayProps> = ({
           </div>
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 mt-1">
             <span className="font-display text-3xl sm:text-5xl xl:text-6xl font-bold text-white">
-              {countdown.nextPrayer?.nameEn || '—'}
+              {countdown.nextPrayer?.nameEn || '-'}
             </span>
             <span className="font-arabic text-3xl sm:text-4xl xl:text-5xl text-[#93C5FD] leading-snug" dir="rtl" lang="ar">
               {countdown.nextPrayer?.nameAr || ''}
@@ -256,7 +256,7 @@ export const DigitalDisplay: React.FC<DigitalDisplayProps> = ({
                 className="font-mono-tabular text-3xl sm:text-[2.1rem] 2xl:text-[2.4rem] font-bold text-white mt-1 whitespace-nowrap tracking-tight leading-tight"
                 dir="ltr"
               >
-                {data.qazaConfig?.astronomicalSnapshot?.sunrise12 || '—'}
+                {data.qazaConfig?.astronomicalSnapshot?.sunrise12 || '-'}
               </div>
             </>
           }

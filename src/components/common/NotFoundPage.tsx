@@ -1,6 +1,6 @@
 import React from 'react';
 import { Home, Users } from 'lucide-react';
-import type { AppRoute } from '../types/timetable';
+import type { AppRoute } from '../../types/timetable';
 
 interface NotFoundPageProps {
   onNavigate: (route: AppRoute) => void;
